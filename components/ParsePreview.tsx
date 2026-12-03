@@ -397,6 +397,31 @@ function AdiccionalesProduccionView({
   );
 }
 
+/**
+ * Number of orders dropped by discarded repeated groups.
+ * A discarded group of N orders keeps 1 and drops N - 1 (not a fixed 1).
+ * Mirrors the save filter in app/upload/page.tsx: orders marked as adicional
+ * are excluded first, then only the first remaining order per group is kept.
+ */
+export function countDroppedByDiscardedRepeated(
+  matched: ParsePreviewResult["matched"],
+  discardedRepeated?: Set<string>,
+  markedAsAdicional?: Set<number>
+): number {
+  if (!discardedRepeated || discardedRepeated.size === 0) return 0;
+  const perGroup = new Map<string, number>();
+  matched.forEach((m, idx) => {
+    if (!m.worker) return;
+    if (markedAsAdicional?.has(idx)) return;
+    const key = `${m.worker.id}|${m.parsedOrder.date}`;
+    if (!discardedRepeated.has(key)) return;
+    perGroup.set(key, (perGroup.get(key) ?? 0) + 1);
+  });
+  let dropped = 0;
+  for (const n of perGroup.values()) dropped += Math.max(0, n - 1);
+  return dropped;
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function ParsePreview({ preview, workers = [], manualAssignments, onManualAssign, discardedRepeated, onToggleRepeated, markedAsAdicional, onToggleAdicional, adicionalNotes, onChangeAdicionalNote }: ParsePreviewProps) {
@@ -415,9 +440,11 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
   const discardedCount = discardedRepeated?.size ?? 0;
   const confirmedRepeatedCount = summary.repeatedCount - discardedCount;
   const markedAdicionalCount = markedAsAdicional?.size ?? 0;
-  // Each discarded repeated or marked-as-adicional removes 1 order from the final save
-  const effectiveMatchedCount = summary.matchedCount + assignedCount - discardedCount - markedAdicionalCount;
-  const effectiveTotalCount = summary.totalOrders - discardedCount - markedAdicionalCount;
+  // A discarded repeated group of N orders removes N - 1 orders (keeps 1);
+  // a confirmed group keeps all N. Each marked-as-adicional removes 1 order.
+  const droppedByDiscarded = countDroppedByDiscardedRepeated(matched, discardedRepeated, markedAsAdicional);
+  const effectiveMatchedCount = summary.matchedCount + assignedCount - droppedByDiscarded - markedAdicionalCount;
+  const effectiveTotalCount = summary.totalOrders - droppedByDiscarded - markedAdicionalCount;
   const effectiveAdicionalesTotal = summary.adicionalesTotal + markedAdicionalCount;
   // PRODUCCIÓN: matched orders with "adicional" in text, not yet marked — shown in review section
   const pendingReviewCount = isProduccion
@@ -861,7 +888,7 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
                 <div>
                   <CardTitle>Pedidos repetidos</CardTitle>
                   <CardDescription>
-                    Trabajadores con más de un pedido el mismo día. Decide caso por caso si guardar los {summary.repeatedCount > 1 ? "dos" : "ambos"} o solo uno.
+                    Trabajadores con más de un pedido el mismo día. Decide caso por caso si guardar todos o solo uno.
                   </CardDescription>
                 </div>
                 {repeated.length > 0 && (

@@ -13,7 +13,7 @@ import {
 import { FileUploader } from "@/components/FileUploader";
 import { GroupSelector } from "@/components/GroupSelector";
 import { UploadModeSelector } from "@/components/UploadModeSelector";
-import { ParsePreview } from "@/components/ParsePreview";
+import { ParsePreview, countDroppedByDiscardedRepeated } from "@/components/ParsePreview";
 import { DuplicateWarning } from "@/components/DuplicateWarning";
 import { Loader2, Send, CheckCircle } from "lucide-react";
 import type {
@@ -227,6 +227,14 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
       ? (preview.adicionalesDetailed ?? []).reduce((s, r) => s + r.count, 0) + markedAsAdicional.size
       : 0;
 
+  // Orders that will be saved: a discarded repeated group of N drops N - 1 (keeps 1).
+  const ordersToSaveCount = preview
+    ? preview.matched.length +
+      manualAssignments.size -
+      countDroppedByDiscardedRepeated(preview.matched, discardedRepeated, markedAsAdicional) -
+      markedAsAdicional.size
+    : 0;
+
   // Confirm save — check for duplicates first
   const handleConfirmSave = useCallback(() => {
     if (!preview) return;
@@ -352,7 +360,7 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
             </Button>
             <Button
               onClick={handleConfirmSave}
-              disabled={saving || (preview.matched.length + manualAssignments.size - discardedRepeated.size - markedAsAdicional.size) === 0}
+              disabled={saving || ordersToSaveCount === 0}
               size="lg"
             >
               {saving ? (
@@ -363,7 +371,7 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
               ) : (
                 <>
                   <CheckCircle className="mr-2 h-4 w-4" />
-                  Confirmar y guardar ({preview.matched.length + manualAssignments.size - discardedRepeated.size - markedAsAdicional.size} pedidos
+                  Confirmar y guardar ({ordersToSaveCount} pedidos
                   {adicionalesToSave > 0 ? ` + ${adicionalesToSave} adicionales` : ""})
                 </>
               )}
