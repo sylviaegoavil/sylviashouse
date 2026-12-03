@@ -31,13 +31,32 @@ const DAY_NAMES_SHORT = ["D", "L", "M", "Mi", "J", "V", "S"];
 
 // ─── Cell tooltip ────────────────────────────────────────────────────────────
 
+// Color for the number of cells that contain at least one special-price order
+const SPECIAL_COLOR = "#C1440E";
+
+function isSpecial(o: Order): boolean {
+  return o.special_price != null;
+}
+
+function specialText(o: Order): string {
+  const label = o.special_label?.trim() ? ` — ${o.special_label.trim()}` : "";
+  const price = `S/${Number(o.special_price).toFixed(2)}`;
+  const note = o.notes ? ` — ${o.notes}` : "";
+  return `Especial ${price}${label}${note}`;
+}
+
 function buildTooltipText(cellOrders: Order[]): string {
-  const waCount = cellOrders.filter((o) => o.source === "whatsapp").length;
-  const manualNormal = cellOrders.filter((o) => o.source === "manual" && o.special_price == null);
-  const manualSpecial = cellOrders.filter((o) => o.source === "manual" && o.special_price != null);
-  const lines: string[] = [
-    `${cellOrders.length} pedido${cellOrders.length !== 1 ? "s" : ""}`,
-  ];
+  const specials = cellOrders.filter(isSpecial);
+  const header = `${cellOrders.length} pedido${cellOrders.length !== 1 ? "s" : ""}`;
+
+  // Single special order: one line, e.g. "1 pedido - Especial S/25.00"
+  if (cellOrders.length === 1 && specials.length === 1) {
+    return `${header} - ${specialText(specials[0])}`;
+  }
+
+  const waCount = cellOrders.filter((o) => o.source === "whatsapp" && !isSpecial(o)).length;
+  const manualNormal = cellOrders.filter((o) => o.source === "manual" && !isSpecial(o));
+  const lines: string[] = [header];
   if (waCount > 0) lines.push(`- WhatsApp: ${waCount}`);
   if (manualNormal.length > 0) {
     const notes = manualNormal.flatMap((o) => (o.notes ? [o.notes] : []));
@@ -46,11 +65,8 @@ function buildTooltipText(cellOrders: Order[]): string {
       : `- Manual: ${manualNormal.length}`
     );
   }
-  for (const o of manualSpecial) {
-    const label = o.special_label?.trim() ? ` — ${o.special_label.trim()}` : "";
-    const price = `S/${o.special_price!.toFixed(2)}`;
-    const note = o.notes ? ` — ${o.notes}` : "";
-    lines.push(`- Especial ${price}${label}${note}`);
+  for (const o of specials) {
+    lines.push(`- ${specialText(o)}`);
   }
   return lines.join("\n");
 }
@@ -354,7 +370,8 @@ export function AttendanceGrid({
                     const isWeekend =
                       dayOfWeek[i] === 0 || dayOfWeek[i] === 6;
                     const hasNotes = cellOrders.some((o) => o.notes);
-                    const showTooltip = count > 1 || hasNotes;
+                    const hasSpecial = cellOrders.some(isSpecial);
+                    const showTooltip = count > 1 || hasNotes || hasSpecial;
 
                     return (
                       <td
@@ -364,9 +381,10 @@ export function AttendanceGrid({
                           isWeekend ? "bg-amber-50/50" : ""
                         } ${
                           count > 0
-                            ? "text-green-700 font-bold"
+                            ? hasSpecial ? "font-bold" : "text-green-700 font-bold"
                             : "text-muted-foreground/30"
                         }`}
+                        style={count > 0 && hasSpecial ? { color: SPECIAL_COLOR } : undefined}
                       >
                         {count > 0 ? (
                           showTooltip ? (
