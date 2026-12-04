@@ -10,7 +10,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { groupColor } from "@/lib/design-tokens";
-import { isSameLocalDay } from "@/lib/utils";
+import { isSameLocalDay, previousMonth, shiftMonth } from "@/lib/utils";
 
 interface HomeGroup {
   id: string;
@@ -25,10 +25,12 @@ interface RecentUpload {
 }
 
 interface MonthStats {
+  /** "YYYY-MM" shown on the card (previous month). */
+  month: string;
+  /** "YYYY-MM" it is compared against (the month before). */
+  compareMonth: string;
   current: number;
   previous: number;
-  /** Day of month the comparison runs up to (today). */
-  uptoDay: number;
 }
 
 const MONTHS_ES = [
@@ -36,8 +38,16 @@ const MONTHS_ES = [
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ];
 
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** First and last day ("YYYY-MM-DD") of a "YYYY-MM" month. */
+function monthRange(month: string): [string, string] {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return [`${month}-01`, `${month}-${String(last).padStart(2, "0")}`];
+}
+
+/** "noviembre" from "2026-11". */
+function monthName(month: string): string {
+  return MONTHS_ES[Number(month.slice(5, 7)) - 1];
 }
 
 function formatTime(d: Date): string {
@@ -169,21 +179,19 @@ export default function HomePage() {
       .catch(() => setUploads([]));
   }, [loading, isAdmin]);
 
-  // "Pedidos del mes": orders of the current month so far vs. the same days of
-  // the previous month (counted like the Dashboard: every row in `orders`).
+  // "Pedidos del mes": the PREVIOUS month by default (same helper as the
+  // Dashboard and Reportes), full month vs. the full month before it.
+  // Counted like the Dashboard: every row in `orders` of the client's groups.
   useEffect(() => {
     if (!groups) return;
-    const today = new Date();
     const ids = groups.map((g) => g.id);
-    const curStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    const prevStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const prevDays = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
-    const prevEnd = new Date(prevStart.getFullYear(), prevStart.getMonth(), Math.min(today.getDate(), prevDays));
+    const month = previousMonth();
+    const compareMonth = shiftMonth(month, -1);
     Promise.all([
-      countOrders(ids, isoDate(curStart), isoDate(today)),
-      countOrders(ids, isoDate(prevStart), isoDate(prevEnd)),
+      countOrders(ids, ...monthRange(month)),
+      countOrders(ids, ...monthRange(compareMonth)),
     ])
-      .then(([current, previous]) => setStats({ current, previous, uptoDay: today.getDate() }))
+      .then(([current, previous]) => setStats({ month, compareMonth, current, previous }))
       .catch(() => setStatsError(true));
   }, [groups]);
 
@@ -253,7 +261,7 @@ export default function HomePage() {
           <AccessList cards={cards} />
         )}
 
-        <MonthOrdersCard stats={stats} error={statsError} now={now} />
+        <MonthOrdersCard stats={stats} error={statsError} />
       </div>
 
       {isAdmin && <AccessList cards={cards} twoColumns />}
@@ -370,10 +378,7 @@ function TodayUploadsPanel({
   );
 }
 
-function MonthOrdersCard({ stats, error, now }: { stats: MonthStats | null; error: boolean; now: Date }) {
-  const monthName = MONTHS_ES[now.getMonth()];
-  const prevMonthName = MONTHS_ES[(now.getMonth() + 11) % 12];
-
+function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: boolean }) {
   let pct: number | null = null;
   if (stats && stats.previous > 0) pct = ((stats.current - stats.previous) / stats.previous) * 100;
   const rounded = pct === null ? null : Math.round(pct);
@@ -385,7 +390,7 @@ function MonthOrdersCard({ stats, error, now }: { stats: MonthStats | null; erro
       href="/dashboard"
       className="flex flex-col rounded-[20px] bg-[#2B1A14] p-6 text-[#FFF6EE] hover:no-underline hover:text-[#FFF6EE]"
     >
-      <div className="text-[13px] text-[#D9C4B6] first-letter:uppercase">Pedidos de {monthName}</div>
+      <div className="text-[13px] text-[#D9C4B6]">Pedidos del mes</div>
 
       {error ? (
         <p className="mt-3 text-[14px] text-[#E9DCD3]">No se pudo cargar el conteo de pedidos.</p>
@@ -399,16 +404,24 @@ function MonthOrdersCard({ stats, error, now }: { stats: MonthStats | null; erro
           >
             {stats.current.toLocaleString("es-PE")}
           </div>
-          <div className="mt-3 flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: trendColor }}>
-            <TrendIcon className="h-4 w-4" />
-            {rounded === null
-              ? "Sin datos del mes anterior"
-              : `${rounded > 0 ? "+" : ""}${rounded}% vs. mes anterior`}
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
+            <span className="font-semibold text-[#FFF6EE] first-letter:uppercase">
+              {monthName(stats.month)} {stats.month.slice(0, 4)}
+            </span>
+            <span className="text-[#8A7366]">·</span>
+            <span className="flex items-center gap-1.5 font-semibold" style={{ color: trendColor }}>
+              <TrendIcon className="h-4 w-4" />
+              {rounded === null
+                ? `Sin datos de ${monthName(stats.compareMonth)}`
+                : `${rounded > 0 ? "+" : ""}${rounded}% vs. ${monthName(stats.compareMonth)}`}
+            </span>
           </div>
-          <p className="mt-1 text-[12.5px] text-[#D9C4B6]">
-            Del 1 al {stats.uptoDay} de {monthName}, comparado con el mismo período de {prevMonthName}
-            {stats.previous > 0 ? ` (${stats.previous.toLocaleString("es-PE")})` : ""}.
-          </p>
+          {stats.previous > 0 && (
+            <p className="mt-1 text-[12.5px] text-[#D9C4B6]">
+              {monthName(stats.compareMonth).replace(/^./, (c) => c.toUpperCase())} {stats.compareMonth.slice(0, 4)}:{" "}
+              {stats.previous.toLocaleString("es-PE")} pedidos
+            </p>
+          )}
         </>
       )}
 
