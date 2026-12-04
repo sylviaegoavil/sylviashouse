@@ -11,7 +11,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { groupColor } from "@/lib/design-tokens";
 import { isSameLocalDay, previousMonth, shiftMonth } from "@/lib/utils";
-import { sumProductionDinners } from "@/lib/production-dinners";
+import { productionDinnersByDay, sumProductionDinners } from "@/lib/production-dinners";
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 
 interface HomeGroup {
   id: string;
@@ -53,6 +54,32 @@ function monthName(month: string): string {
 
 function formatTime(d: Date): string {
   return d.toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit" });
+}
+
+interface DailyRations {
+  day: number;
+  value: number;
+}
+
+/** order_date of every `orders` row of the given groups between two dates (paged, 1000 per request). */
+async function orderDatesOf(groupIds: string[], from: string, to: string): Promise<string[]> {
+  if (groupIds.length === 0) return [];
+  const supabase = createBrowserSupabaseClient();
+  const PAGE = 1000;
+  const dates: string[] = [];
+  for (let start = 0; ; start += PAGE) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("order_date")
+      .in("group_id", groupIds)
+      .gte("order_date", from)
+      .lte("order_date", to)
+      .order("id", { ascending: true }) // stable order so pages don't skip/repeat rows
+      .range(start, start + PAGE - 1);
+    if (error) throw error;
+    for (const row of data ?? []) dates.push(row.order_date);
+    if (!data || data.length < PAGE) return dates;
+  }
 }
 
 /** Number of `orders` rows of the given groups between two dates (inclusive). */
@@ -161,6 +188,7 @@ export default function HomePage() {
   const [uploads, setUploads] = useState<RecentUpload[] | null>(null);
   const [stats, setStats] = useState<MonthStats | null>(null);
   const [statsError, setStatsError] = useState(false);
+  const [daily, setDaily] = useState<DailyRations[] | null>(null);
 
   // Groups of the selected client (same endpoint the grid and Subir TXT use).
   useEffect(() => {
@@ -196,6 +224,19 @@ export default function HomePage() {
     Promise.all([rations(month), rations(compareMonth)])
       .then(([current, previous]) => setStats({ month, compareMonth, current, previous }))
       .catch(() => setStatsError(true));
+
+    // Sparkline: raciones per day of the same month (orders + production dinners).
+    // Every day of the month is present; a day without data is 0.
+    const [from, to] = monthRange(month);
+    Promise.all([orderDatesOf(ids, from, to), productionDinnersByDay(supabase, ids, from, to)])
+      .then(([orderDates, dinners]) => {
+        const days = Number(to.slice(8, 10));
+        const perDay = Array.from({ length: days }, (_, i) => ({ day: i + 1, value: 0 }));
+        for (const d of orderDates) perDay[Number(d.slice(8, 10)) - 1].value += 1;
+        for (const [d, qty] of Object.entries(dinners)) perDay[Number(d.slice(8, 10)) - 1].value += qty;
+        setDaily(perDay);
+      })
+      .catch(() => setDaily(null));
   }, [groups]);
 
   const now = new Date();
@@ -264,7 +305,7 @@ export default function HomePage() {
           <AccessList cards={cards} />
         )}
 
-        <MonthOrdersCard stats={stats} error={statsError} />
+        <MonthOrdersCard stats={stats} error={statsError} daily={daily} />
       </div>
 
       {isAdmin && <AccessList cards={cards} twoColumns />}
@@ -381,7 +422,59 @@ function TodayUploadsPanel({
   );
 }
 
-function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: boolean }) {
+/**
+ * Mini line of raciones per day (single series: no legend, no axes, no grid).
+ * Y starts at 0 so a day without data drops to the baseline instead of being hidden.
+ */
+function RationsSparkline({ data, month }: { data: DailyRations[]; month: string }) {
+  return (
+    <div className="mt-5 min-w-0">
+      <div className="mb-1 text-[12px] text-[#D9C4B6]">Raciones por día</div>
+      <div className="h-[64px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 6, right: 4, bottom: 2, left: 4 }}>
+            <XAxis dataKey="day" hide />
+            <YAxis hide domain={[0, "dataMax"]} />
+            <Tooltip
+              cursor={{ stroke: "#8A7366", strokeWidth: 1 }}
+              isAnimationActive={false}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const p = payload[0].payload as DailyRations;
+                return (
+                  <div className="rounded-lg bg-[#FFF6EE] px-2.5 py-1.5 text-[12px] text-[#34201A] shadow-md">
+                    <span className="font-semibold">{p.day} {monthName(month).slice(0, 3)}</span>
+                    {" · "}
+                    {p.value.toLocaleString("es-PE")} raciones
+                  </div>
+                );
+              }}
+            />
+            <Line
+              type="monotone"
+              dataKey="value"
+              stroke="#F3D9C6"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4, fill: "#FFF6EE", stroke: "#2B1A14", strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function MonthOrdersCard({
+  stats,
+  error,
+  daily,
+}: {
+  stats: MonthStats | null;
+  error: boolean;
+  daily: DailyRations[] | null;
+}) {
   let pct: number | null = null;
   if (stats && stats.previous > 0) pct = ((stats.current - stats.previous) / stats.previous) * 100;
   // One decimal, same as the Dashboard KPI (toFixed(1)), so both show the same value.
@@ -427,6 +520,7 @@ function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: bo
               {stats.previous.toLocaleString("es-PE")} raciones
             </p>
           )}
+          {daily && <RationsSparkline data={daily} month={stats.month} />}
         </>
       )}
 

@@ -17,6 +17,30 @@ import type { createBrowserSupabaseClient } from "@/lib/supabase";
 /** Name of the manual product type, exactly as lib/excel.ts matches it. */
 export const PRODUCTION_DINNERS_PRODUCT_TYPE = "CENAS PRODUCCIÓN";
 
+/** Production dinners per day ("YYYY-MM-DD" → quantity) for the given groups between two dates (inclusive). */
+export async function productionDinnersByDay(
+  supabase: ReturnType<typeof createBrowserSupabaseClient>,
+  groupIds: string[],
+  from: string,
+  to: string,
+): Promise<Record<string, number>> {
+  const byDay: Record<string, number> = {};
+  if (groupIds.length === 0) return byDay;
+  const { data, error } = await supabase
+    .from("manual_products")
+    .select("product_date, quantity, manual_product_types!inner(name)")
+    .eq("manual_product_types.name", PRODUCTION_DINNERS_PRODUCT_TYPE)
+    .in("group_id", groupIds)
+    .gte("product_date", from)
+    .lte("product_date", to)
+    .limit(10000);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    byDay[row.product_date] = (byDay[row.product_date] ?? 0) + Number(row.quantity ?? 0);
+  }
+  return byDay;
+}
+
 /** Total quantity of production dinners for the given groups between two dates (inclusive). */
 export async function sumProductionDinners(
   supabase: ReturnType<typeof createBrowserSupabaseClient>,
