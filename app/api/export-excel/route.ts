@@ -11,6 +11,7 @@ import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { generateExcelAPT, generateExcelProduccion, generateExcelPatio, ExcelInput, WorkerOrder, ManualProductEntry, SpecialOrderSummary } from "@/lib/excel";
 import { DEFAULT_PRICES } from "@/lib/prices";
 import { specialRowLabel } from "@/lib/special-label";
+import { buildOrderTooltipText, needsExcelNote } from "@/lib/order-tooltip";
 
 const MONTH_NAMES: Record<number, string> = {
   1: "ENERO", 2: "FEBRERO", 3: "MARZO", 4: "ABRIL",
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
       while (true) {
         const { data: chunk } = await supabase
           .from("orders")
-          .select("worker_id, group_id, order_date, is_additional, special_price, special_label")
+          .select("worker_id, group_id, order_date, is_additional, special_price, special_label, source, notes")
           .in("group_id", groupIds)
           .gte("order_date", startDate)
           .lte("order_date", endDate)
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
         from += PAGE;
       }
     }
-    const allOrders = _ordersAll as { worker_id: string | null; group_id: string; order_date: string; is_additional: boolean; special_price: number | null; special_label: string | null }[];
+    const allOrders = _ordersAll as { worker_id: string | null; group_id: string; order_date: string; is_additional: boolean; special_price: number | null; special_label: string | null; source: string; notes: string | null }[];
 
     // Fetch manual products for this month
     const { data: manualProductsRaw } = await supabase
@@ -234,6 +235,22 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Excel notes per worker/day cell — same text as the grid tooltip (lib/order-tooltip).
+    // Read-only: built from the same orders, never changes counts or totals.
+    const ordersByCell = new Map<string, typeof allOrders>();
+    for (const o of allOrders || []) {
+      if (o.is_additional || !o.worker_id) continue;
+      if (!relevantGroups.some((g) => g.id === o.group_id)) continue;
+      const key = `${o.worker_id}|${o.order_date}`;
+      const list = ordersByCell.get(key);
+      if (list) list.push(o);
+      else ordersByCell.set(key, [o]);
+    }
+    const cellNotes: Record<string, string> = {};
+    for (const [key, cellOrders] of ordersByCell) {
+      if (needsExcelNote(cellOrders)) cellNotes[key] = buildOrderTooltipText(cellOrders);
+    }
+
     const input: ExcelInput = {
       month: monthNum,
       year,
@@ -243,6 +260,7 @@ export async function POST(request: NextRequest) {
       manualProducts,
       specialOrders,
       prices,
+      cellNotes,
     };
 
     let buffer: Buffer;

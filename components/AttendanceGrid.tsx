@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { Search, Trash2, X } from "lucide-react";
 import type { Worker, Order, Group } from "@/lib/types";
 import { C, FONT } from "@/lib/design-tokens";
+import { buildOrderTooltipText, isSpecialOrder } from "@/lib/order-tooltip";
 
 export interface ManualProductRow {
   productName: string;
@@ -29,42 +30,9 @@ const DAY_NAMES_SHORT = ["D", "L", "M", "Mi", "J", "V", "S"];
 
 // ─── Cell tooltip ────────────────────────────────────────────────────────────
 
-function isSpecial(o: Order): boolean {
-  return o.special_price != null;
-}
-
-function specialText(o: Order): string {
-  const label = o.special_label?.trim() ? ` — ${o.special_label.trim()}` : "";
-  const price = `S/${Number(o.special_price).toFixed(2)}`;
-  const note = o.notes ? ` — ${o.notes}` : "";
-  return `Especial ${price}${label}${note}`;
-}
-
-function buildTooltipText(cellOrders: Order[]): string {
-  const specials = cellOrders.filter(isSpecial);
-  const header = `${cellOrders.length} pedido${cellOrders.length !== 1 ? "s" : ""}`;
-
-  // Single special order: one line, e.g. "1 pedido - Especial S/25.00"
-  if (cellOrders.length === 1 && specials.length === 1) {
-    return `${header} - ${specialText(specials[0])}`;
-  }
-
-  const waCount = cellOrders.filter((o) => o.source === "whatsapp" && !isSpecial(o)).length;
-  const manualNormal = cellOrders.filter((o) => o.source === "manual" && !isSpecial(o));
-  const lines: string[] = [header];
-  if (waCount > 0) lines.push(`- WhatsApp: ${waCount}`);
-  if (manualNormal.length > 0) {
-    const notes = manualNormal.flatMap((o) => (o.notes ? [o.notes] : []));
-    lines.push(notes.length > 0
-      ? `- Manual: ${manualNormal.length} — ${notes.join("; ")}`
-      : `- Manual: ${manualNormal.length}`
-    );
-  }
-  for (const o of specials) {
-    lines.push(`- ${specialText(o)}`);
-  }
-  return lines.join("\n");
-}
+// Tooltip text lives in lib/order-tooltip.ts (shared with the Excel cell notes).
+const isSpecial = (o: Order) => isSpecialOrder(o);
+const buildTooltipText = (cellOrders: Order[]) => buildOrderTooltipText(cellOrders);
 
 function CellTooltip({
   content,
