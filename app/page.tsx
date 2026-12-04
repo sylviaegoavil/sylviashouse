@@ -11,6 +11,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { groupColor } from "@/lib/design-tokens";
 import { isSameLocalDay, previousMonth, shiftMonth } from "@/lib/utils";
+import { sumProductionDinners } from "@/lib/production-dinners";
 
 interface HomeGroup {
   id: string;
@@ -179,7 +180,7 @@ export default function HomePage() {
       .catch(() => setUploads([]));
   }, [loading, isAdmin]);
 
-  // "Pedidos del mes": the PREVIOUS month by default (same helper as the
+  // "Raciones del mes": the PREVIOUS month by default (same helper as the
   // Dashboard and Reportes), full month vs. the full month before it.
   // Counted like the Dashboard: every row in `orders` of the client's groups.
   useEffect(() => {
@@ -187,10 +188,12 @@ export default function HomePage() {
     const ids = groups.map((g) => g.id);
     const month = previousMonth();
     const compareMonth = shiftMonth(month, -1);
-    Promise.all([
-      countOrders(ids, ...monthRange(month)),
-      countOrders(ids, ...monthRange(compareMonth)),
-    ])
+    // Raciones = orders + production dinners (manual product, see lib/production-dinners).
+    const supabase = createBrowserSupabaseClient();
+    const rations = (m: string) =>
+      Promise.all([countOrders(ids, ...monthRange(m)), sumProductionDinners(supabase, ids, ...monthRange(m))])
+        .then(([orders, dinners]) => orders + dinners);
+    Promise.all([rations(month), rations(compareMonth)])
       .then(([current, previous]) => setStats({ month, compareMonth, current, previous }))
       .catch(() => setStatsError(true));
   }, [groups]);
@@ -390,10 +393,10 @@ function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: bo
       href="/dashboard"
       className="flex flex-col rounded-[20px] bg-[#2B1A14] p-6 text-[#FFF6EE] hover:no-underline hover:text-[#FFF6EE]"
     >
-      <div className="text-[13px] text-[#D9C4B6]">Pedidos del mes</div>
+      <div className="text-[13px] text-[#D9C4B6]">Raciones del mes</div>
 
       {error ? (
-        <p className="mt-3 text-[14px] text-[#E9DCD3]">No se pudo cargar el conteo de pedidos.</p>
+        <p className="mt-3 text-[14px] text-[#E9DCD3]">No se pudo cargar el conteo de raciones.</p>
       ) : !stats ? (
         <Loader2 className="mt-4 h-6 w-6 animate-spin text-[#D9C4B6]" />
       ) : (
@@ -419,7 +422,7 @@ function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: bo
           {stats.previous > 0 && (
             <p className="mt-1 text-[12.5px] text-[#D9C4B6]">
               {monthName(stats.compareMonth).replace(/^./, (c) => c.toUpperCase())} {stats.compareMonth.slice(0, 4)}:{" "}
-              {stats.previous.toLocaleString("es-PE")} pedidos
+              {stats.previous.toLocaleString("es-PE")} raciones
             </p>
           )}
         </>

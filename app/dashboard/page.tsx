@@ -13,6 +13,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
+import { sumProductionDinners } from "@/lib/production-dinners";
 import { useAuth } from "@/components/AuthProvider";
 import { C, groupColor as designGroupColor } from "@/lib/design-tokens";
 import {
@@ -104,6 +105,8 @@ export default function DashboardPage() {
   const [noOrderDaysByGroup, setNoOrderDaysByGroup] = useState<Map<string, Set<string>>>(new Map());
   // groupId → { productName → totalQty }
   const [manualProductsByGroup, setManualProductsByGroup] = useState<Map<string, Record<string, number>>>(new Map());
+  // Production dinners of the selected and previous month (only for the "Raciones del mes" KPI)
+  const [productionDinners, setProductionDinners] = useState({ current: 0, previous: 0 });
 
   // Derived date values for selected month
   const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
@@ -136,9 +139,19 @@ export default function DashboardPage() {
         setOrders([]);
         setPrevOrders([]);
         setWorkers([]);
+        setProductionDinners({ current: 0, previous: 0 });
         setLoading(false);
         return;
       }
+
+      // Production dinners (manual product, not in `orders`) for the "Raciones del mes"
+      // KPI only. A failure here leaves them at 0 instead of breaking the dashboard.
+      Promise.all([
+        sumProductionDinners(supabase, groupIds, startDate, endDate),
+        sumProductionDinners(supabase, groupIds, prevStartDate, prevEndDate),
+      ])
+        .then(([curr, prev]) => { if (!cancelled) setProductionDinners({ current: curr, previous: prev }); })
+        .catch(() => { if (!cancelled) setProductionDinners({ current: 0, previous: 0 }); });
 
       // Fetch current month, previous month, workers, and no-order days in parallel
       const [currOrders, prevOrdersData, workersRes, nodRes, mpRes] = await Promise.all([
@@ -218,12 +231,16 @@ export default function DashboardPage() {
 
   // Progress metrics for selected month
   const workdays = daysInMonth;
+  // Days marked as "sin pedidos" (no_order_days) in any group — counted as loaded.
+  const allNoOrderDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const dates of noOrderDaysByGroup.values()) dates.forEach((d) => set.add(d));
+    return set;
+  }, [noOrderDaysByGroup]);
   const daysLoaded = useMemo(() => {
-    const allNoOrderDates = new Set<string>();
-    for (const dates of noOrderDaysByGroup.values()) dates.forEach((d) => allNoOrderDates.add(d));
     const orderDates = new Set(orders.map((o) => o.order_date));
     return new Set([...orderDates, ...allNoOrderDates]).size;
-  }, [orders, noOrderDaysByGroup]);
+  }, [orders, allNoOrderDates]);
 
   // Group summary cards — moved here to feed the general progress calculation
   const groupCards = useMemo(() => groups.map((g) => {
@@ -277,14 +294,17 @@ export default function DashboardPage() {
     });
   }, [orders, groups, daysInMonth]);
 
-  // Days with zero orders (before today if current month)
+  // Days with zero orders that are NOT marked as no-order days (before today if
+  // current month). Same date union as daysLoaded, so both views agree.
   const missingWorkdays = useMemo(() => {
     const limit = isCurrentMonth ? nowRef.getDate() : daysInMonth;
+    const monthPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}-`;
     return Array.from({ length: limit }, (_, i) => i + 1).filter((d) => {
+      if (allNoOrderDates.has(`${monthPrefix}${String(d).padStart(2, "0")}`)) return false;
       const total = groups.reduce((s, g) => s + (Number(barData[d - 1]?.[g.name]) || 0), 0);
       return total === 0;
     });
-  }, [barData, groups, daysInMonth, isCurrentMonth, nowRef]);
+  }, [barData, groups, daysInMonth, isCurrentMonth, nowRef, allNoOrderDates, selectedYear, selectedMonth]);
 
   // Line chart data (daily totals, selected vs previous month)
   const lineData = useMemo(() => {
@@ -300,6 +320,11 @@ export default function DashboardPage() {
   const totalCurrent = orders.length;
   const totalPrev = prevOrders.length;
   const diffPct = totalPrev > 0 ? (((totalCurrent - totalPrev) / totalPrev) * 100).toFixed(1) : null;
+
+  // "Raciones del mes" KPI: orders + production dinners (other metrics keep counting orders only)
+  const rationsCurrent = totalCurrent + productionDinners.current;
+  const rationsPrev = totalPrev + productionDinners.previous;
+  const rationsDiffPct = rationsPrev > 0 ? (((rationsCurrent - rationsPrev) / rationsPrev) * 100).toFixed(1) : null;
 
   // Inactive workers
   const cutoffDate = useMemo(() => cutoffDateFor(inactiveMonths), [inactiveMonths]);
@@ -385,12 +410,12 @@ export default function DashboardPage() {
       {/* KPI row (redesign) — read-only views of values computed above */}
       <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
         <div className="rounded-[18px] px-[22px] py-5" style={{ background: C.dark, color: C.cream }}>
-          <div className="text-[13px] font-medium opacity-85">Pedidos del mes</div>
+          <div className="text-[13px] font-medium opacity-85">Raciones del mes</div>
           <div className="mt-1.5 text-[34px] leading-none tabular-nums" style={{ fontFamily: "var(--font-young-serif), serif" }}>
-            {totalCurrent.toLocaleString("es-PE")}
+            {rationsCurrent.toLocaleString("es-PE")}
           </div>
-          <div className="mt-2 text-[13px]" style={{ color: diffPct && parseFloat(diffPct) < 0 ? "#F4B9A6" : "#BFE0B4" }}>
-            {diffPct ? `${parseFloat(diffPct) >= 0 ? "+" : ""}${diffPct}% vs ${MONTHS_ES[prevMonth].toLowerCase()} ${prevYear}` : "Sin mes anterior"}
+          <div className="mt-2 text-[13px]" style={{ color: rationsDiffPct && parseFloat(rationsDiffPct) < 0 ? "#F4B9A6" : "#BFE0B4" }}>
+            {rationsDiffPct ? `${parseFloat(rationsDiffPct) >= 0 ? "+" : ""}${rationsDiffPct}% vs ${MONTHS_ES[prevMonth].toLowerCase()} ${prevYear}` : "Sin mes anterior"}
           </div>
         </div>
         <div className="rounded-[18px] border border-[#EEE3D8] bg-[#FFFDFB] px-[22px] py-5">
