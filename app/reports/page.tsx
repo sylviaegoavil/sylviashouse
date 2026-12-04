@@ -93,8 +93,10 @@ export default function ReportsPage() {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        toast.error(err.error || "Error al generar ZIP");
+        // The server may answer with plain text (e.g. "Internal Server Error"),
+        // so don't let a JSON parse failure turn into "Error de conexión".
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || `Error al generar ZIP (HTTP ${res.status})`);
         return;
       }
 

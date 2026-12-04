@@ -7,7 +7,7 @@
  */
 
 import { NextRequest } from "next/server";
-import { createServerSupabaseClient } from "@/lib/supabase-server";
+import { createServerSupabaseClient, createServerSupabaseClientSSR } from "@/lib/supabase-server";
 import { generateExcelAPT, generateExcelProduccion, generateExcelPatio, ExcelInput, WorkerOrder, ManualProductEntry, SpecialOrderSummary } from "@/lib/excel";
 import { DEFAULT_PRICES } from "@/lib/prices";
 import { specialRowLabel } from "@/lib/special-label";
@@ -253,6 +253,22 @@ export async function POST(request: NextRequest) {
       if (cellOrders.some((o) => o.special_price != null)) specialCells.push(key);
     }
 
+    // Client shown in the Excel header (name · RUC). Only when every group of this
+    // export belongs to the same client; otherwise the header falls back to the brand.
+    let client: ExcelInput["client"] = null;
+    const clientIds = [...new Set(relevantGroups.map((g) => g.client_id).filter(Boolean))];
+    if (clientIds.length === 1) {
+      // clients is protected by RLS: read it with the downloading user's session.
+      // Without a session (e.g. internal calls) the header falls back to the brand.
+      const userClient = await createServerSupabaseClientSSR();
+      const { data: clientRow } = await userClient
+        .from("clients")
+        .select("name, ruc")
+        .eq("id", clientIds[0])
+        .maybeSingle();
+      if (clientRow) client = { name: clientRow.name, ruc: clientRow.ruc ?? null };
+    }
+
     const input: ExcelInput = {
       month: monthNum,
       year,
@@ -264,6 +280,7 @@ export async function POST(request: NextRequest) {
       prices,
       cellNotes,
       specialCells,
+      client,
     };
 
     let buffer: Buffer;
