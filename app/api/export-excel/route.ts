@@ -247,8 +247,10 @@ export async function POST(request: NextRequest) {
       else ordersByCell.set(key, [o]);
     }
     const cellNotes: Record<string, string> = {};
+    const specialCells: string[] = [];
     for (const [key, cellOrders] of ordersByCell) {
       if (needsExcelNote(cellOrders)) cellNotes[key] = buildOrderTooltipText(cellOrders);
+      if (cellOrders.some((o) => o.special_price != null)) specialCells.push(key);
     }
 
     const input: ExcelInput = {
@@ -261,6 +263,7 @@ export async function POST(request: NextRequest) {
       specialOrders,
       prices,
       cellNotes,
+      specialCells,
     };
 
     let buffer: Buffer;

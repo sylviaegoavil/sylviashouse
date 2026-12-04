@@ -54,6 +54,9 @@ export interface ExcelInput {
   // Optional Excel notes (comments) for worker/day cells, keyed "workerId|YYYY-MM-DD".
   // Same text as the grid tooltip. Notes only — they never change any value.
   cellNotes?: Record<string, string>;
+  // Optional "workerId|YYYY-MM-DD" keys of cells with a special-price order. When the
+  // cell would otherwise be blank, it shows a visual "E" (text, never counted).
+  specialCells?: string[];
 }
 
 const MONTH_NAMES_ES = [
@@ -64,6 +67,8 @@ const MONTH_NAMES_ES = [
 const DAY_NAMES = ["D", "L", "M", "M", "J", "V", "S"];
 
 const IGV_RATE = 0.18;
+
+const SPECIAL_MARK = "E";
 
 // ─── Helper: get day of week label ───────────────────────────────────────────
 
@@ -98,6 +103,7 @@ const COLORS = {
   summaryHeaderFg: "FFFFFFFF",
   totalBg: "FFFFD700",       // gold
   borderColor: "FFC4A265",
+  specialMark: "FFC1440E", // coral/terracotta "E" for special-only cells
 };
 
 function applyBorder(cell: ExcelJS.Cell) {
@@ -171,8 +177,10 @@ function buildDetailSheet(
   orders: WorkerOrder[],
   adicionales: Record<string, number>,
   showNN: boolean,
-  cellNotes?: Record<string, string>
+  cellNotes?: Record<string, string>,
+  specialCells?: string[]
 ) {
+  const specialSet = new Set(specialCells ?? []);
   const days = getDaysInMonth(year, month);
   const monthName = MONTH_NAMES_ES[month];
 
@@ -236,7 +244,10 @@ function buildDetailSheet(
     for (let d = 1; d <= days; d++) {
       const ds = dateStr(year, month, d);
       const val = workerDayMap[worker.id]?.[ds] || 0;
-      rowData.push(val > 0 ? val : null);
+      // "E" = special order that day, counted in its own CONSOLIDADO row. It is a text
+      // marker only: subtotal and dayTotals below use `val`, never the cell content.
+      const specialOnly = val === 0 && specialSet.has(`${worker.id}|${ds}`);
+      rowData.push(val > 0 ? val : specialOnly ? SPECIAL_MARK : null);
       subtotal += val;
       dayTotals[d - 1] += val;
     }
@@ -247,7 +258,9 @@ function buildDetailSheet(
       if (colIdx === 2) { cell.font = { size: 9 }; cell.alignment = { horizontal: "center" }; }
       if (colIdx === 3) { cell.font = { size: 9 }; }
       if (colIdx >= 4 && colIdx <= 3 + days) {
-        cell.font = { size: 9 };
+        cell.font = cell.value === SPECIAL_MARK
+          ? { size: 9, bold: true, color: { argb: COLORS.specialMark } }
+          : { size: 9 };
         cell.alignment = { horizontal: "center" };
         if (isWeekend(year, month, colIdx - 3)) {
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORS.weekendBg } };
@@ -585,11 +598,11 @@ export async function generateExcelAPT(input: ExcelInput): Promise<Buffer> {
 
   // Sheet 2: ALMUERZOS APT
   const wsAlmuerzos = wb.addWorksheet("ALMUERZOS APT");
-  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, aptAlmuerzosWorkers, aptAlmuerzosOrders, adicAlmuerzos, true, input.cellNotes);
+  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, aptAlmuerzosWorkers, aptAlmuerzosOrders, adicAlmuerzos, true, input.cellNotes, input.specialCells);
 
   // Sheet 3: CENAS APT
   const wsCenas = wb.addWorksheet("CENAS APT");
-  buildDetailSheet(wsCenas, "CENAS", year, month, aptCenasWorkers, aptCenasOrders, adicCenas, true, input.cellNotes);
+  buildDetailSheet(wsCenas, "CENAS", year, month, aptCenasWorkers, aptCenasOrders, adicCenas, true, input.cellNotes, input.specialCells);
 
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
@@ -649,11 +662,11 @@ export async function generateExcelProduccion(input: ExcelInput): Promise<Buffer
 
   // Sheet 2: PRODUCCION detail
   const wsProduccion = wb.addWorksheet("PRODUCCION");
-  buildDetailSheet(wsProduccion, "ALMUERZOS", year, month, prodWorkers, prodOrders, adicProd, true, input.cellNotes);
+  buildDetailSheet(wsProduccion, "ALMUERZOS", year, month, prodWorkers, prodOrders, adicProd, true, input.cellNotes, input.specialCells);
 
   // Sheet 3: STAFF detail
   const wsStaff = wb.addWorksheet("STAFF");
-  buildDetailSheet(wsStaff, "ALMUERZOS", year, month, staffWorkers, staffOrders, adicStaff, false, input.cellNotes);
+  buildDetailSheet(wsStaff, "ALMUERZOS", year, month, staffWorkers, staffOrders, adicStaff, false, input.cellNotes, input.specialCells);
 
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
@@ -702,11 +715,11 @@ export async function generateExcelPatio(input: ExcelInput): Promise<Buffer> {
 
   // Sheet 2: ALMUERZOS PATIO
   const wsAlmuerzos = wb.addWorksheet("ALMUERZOS PATIO");
-  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, patioAlmuerzosWorkers, patioAlmuerzosOrders, adicAlmuerzos, false, input.cellNotes);
+  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, patioAlmuerzosWorkers, patioAlmuerzosOrders, adicAlmuerzos, false, input.cellNotes, input.specialCells);
 
   // Sheet 3: CENAS PATIO
   const wsCenas = wb.addWorksheet("CENAS PATIO");
-  buildDetailSheet(wsCenas, "CENAS", year, month, patioCenasWorkers, patioCenasOrders, adicCenas, false, input.cellNotes);
+  buildDetailSheet(wsCenas, "CENAS", year, month, patioCenasWorkers, patioCenasOrders, adicCenas, false, input.cellNotes, input.specialCells);
 
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);

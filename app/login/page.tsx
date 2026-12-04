@@ -69,9 +69,9 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-10" style={{ background: "#FAF5EF" }}>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-8 px-4 py-10" style={{ background: "#FAF5EF" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="Sylvia's House" className="h-16 w-auto" />
+      <img src="/logo.png" alt="Sylvia's House" className="h-[120px] w-auto max-w-full object-contain sm:h-[140px]" />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="font-serif text-[30px] font-normal">Iniciar sesión</CardTitle>
