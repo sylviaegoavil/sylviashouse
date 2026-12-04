@@ -36,26 +36,39 @@ export async function POST(request: NextRequest) {
     const baseUrl = request.nextUrl.origin;
     const monthLabel = MONTH_NAMES[monthNum] || month;
 
+    // Forward the user's session cookies so each Excel is generated exactly like
+    // the individual "Descargar" buttons (client name + RUC in the header).
+    const cookie = request.headers.get("cookie");
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (cookie) headers.cookie = cookie;
+
     // Fetch all 3 Excels in parallel
     const [aptRes, prodRes, patioRes] = await Promise.all([
       fetch(`${baseUrl}/api/export-excel`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ excelType: "APT", month }),
       }),
       fetch(`${baseUrl}/api/export-excel`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ excelType: "PRODUCCION", month }),
       }),
       fetch(`${baseUrl}/api/export-excel`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ excelType: "PATIO", month }),
       }),
     ]);
 
     if (!aptRes.ok || !prodRes.ok || !patioRes.ok) {
+      const failed = [["APT", aptRes], ["PRODUCCION", prodRes], ["PATIO", patioRes]] as const;
+      for (const [name, res] of failed) {
+        if (!res.ok) {
+          const detail = await res.text().catch(() => "");
+          console.error(`[export-all] ${name} falló: HTTP ${res.status} ${detail.slice(0, 300)}`);
+        }
+      }
       return Response.json({ error: "Error al generar uno o más Excel" }, { status: 500 });
     }
 
