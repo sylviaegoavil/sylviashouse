@@ -120,8 +120,20 @@ const ROLE_LABEL: Record<Role, string> = {
 // Sidebar layout (row) when there is a profile; plain column otherwise
 // (login / no-profile bar), so the minimal top bar keeps working as before.
 
+// Public routes render bare (no sidebar, no client selector, no menu).
+const PUBLIC_PATHS = ["/login"];
+
+export function isPublicPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const { profile, loading } = useAuth();
+  if (isPublicPath(pathname)) {
+    return <main className="flex min-h-screen flex-1 flex-col">{children}</main>;
+  }
   const withSidebar = !loading && !!profile;
   return (
     <div className={`flex min-h-screen flex-1 flex-col ${withSidebar ? "md:flex-row" : ""}`}>
@@ -151,7 +163,7 @@ export function Navbar() {
       .catch(() => {});
   }, [isAdmin, profile]);
 
-  if (loading) return null;
+  if (loading || isPublicPath(pathname)) return null;
 
   // Auth loaded but no profile — minimal bar so the user can always sign out
   if (!profile) {

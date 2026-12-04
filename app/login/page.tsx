@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { LogIn } from "lucide-react";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,15 +26,20 @@ function LoginForm() {
       const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError) {
         setError("Credenciales incorrectas. Verifica tu email y contraseña.");
+        setLoading(false);
       } else {
+        // Full reload (not router.push) so middleware, cookies and AuthProvider
+        // all start from the new session. Only same-origin relative paths.
         const redirect = searchParams.get("redirect");
-        router.push(redirect ?? "/");
+        // "/x" ok; "//host" and "/\host" (protocol-relative) rejected.
+        const safe = redirect && redirect.startsWith("/") && !["/", "\\"].includes(redirect.charAt(1)) ? redirect : "/";
+        window.location.href = safe;
       }
     } catch {
       setError("Error al iniciar sesión. Intenta de nuevo.");
-    } finally {
       setLoading(false);
     }
+    // On success loading stays true ("Ingresando...") until the reload happens.
   };
 
   return (
@@ -65,7 +69,9 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-[80vh] items-center justify-center px-4">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-10" style={{ background: "#FAF5EF" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="Sylvia's House" className="h-16 w-auto" />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="font-serif text-[30px] font-normal">Iniciar sesión</CardTitle>
