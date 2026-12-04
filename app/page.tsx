@@ -384,7 +384,9 @@ function TodayUploadsPanel({
 function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: boolean }) {
   let pct: number | null = null;
   if (stats && stats.previous > 0) pct = ((stats.current - stats.previous) / stats.previous) * 100;
-  const rounded = pct === null ? null : Math.round(pct);
+  // One decimal, same as the Dashboard KPI (toFixed(1)), so both show the same value.
+  const pctText = pct === null ? null : pct.toFixed(1);
+  const rounded = pctText === null ? null : parseFloat(pctText);
   const TrendIcon = rounded === null || rounded === 0 ? Minus : rounded > 0 ? TrendingUp : TrendingDown;
   const trendColor = rounded === null || rounded === 0 ? "#D9C4B6" : rounded > 0 ? "#9FD6A5" : "#F4A58F";
 
@@ -416,7 +418,7 @@ function MonthOrdersCard({ stats, error }: { stats: MonthStats | null; error: bo
               <TrendIcon className="h-4 w-4" />
               {rounded === null
                 ? `Sin datos de ${monthName(stats.compareMonth)}`
-                : `${rounded > 0 ? "+" : ""}${rounded}% vs. ${monthName(stats.compareMonth)}`}
+                : `${rounded >= 0 ? "+" : ""}${pctText}% vs. ${monthName(stats.compareMonth)}`}
             </span>
           </div>
           {stats.previous > 0 && (
