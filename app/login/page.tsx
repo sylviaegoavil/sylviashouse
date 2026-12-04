@@ -68,21 +68,46 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
+  // Two columns on desktop (brand panel | form); stacked on mobile (logo, then form).
+  // The global footer comes from AppShell, below this block.
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 px-4 py-10" style={{ background: "#FAF5EF" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="Sylvia's House" className="h-[120px] w-auto max-w-full object-contain sm:h-[140px]" />
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="font-serif text-[30px] font-normal">Iniciar sesión</CardTitle>
-          <CardDescription>Ingresa tus credenciales para acceder al sistema</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<div className="text-center text-sm text-muted-foreground">Cargando...</div>}>
-            <LoginForm />
-          </Suspense>
-        </CardContent>
-      </Card>
+    <div className="grid flex-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" style={{ background: "#FAF5EF" }}>
+      {/* Brand panel */}
+      <section className="flex flex-col items-center justify-center gap-6 bg-[#2B1A14] px-6 py-10 text-center md:gap-8 md:py-16">
+        {/* The logo has an opaque white background: it sits on a cream plate. */}
+        <div className="rounded-[28px] bg-white p-4 shadow-[0_10px_30px_rgba(0,0,0,0.25)] md:p-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo.png"
+            alt="Sylvia's House"
+            className="h-[150px] w-auto max-w-full object-contain md:h-[260px] lg:h-[300px]"
+          />
+        </div>
+        <div>
+          <p
+            className="text-[26px] leading-tight text-[#FFF6EE] md:text-[34px]"
+            style={{ fontFamily: "var(--font-young-serif), serif" }}
+          >
+            Sistema de gestión de pedidos
+          </p>
+          <p className="mt-2 text-[14px] text-[#D9C4B6]">Concesionario de alimentos · Sylvia&apos;s House</p>
+        </div>
+      </section>
+
+      {/* Form */}
+      <section className="flex items-center justify-center px-4 py-10 md:px-10">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <CardTitle className="font-serif text-[30px] font-normal">Iniciar sesión</CardTitle>
+            <CardDescription>Ingresa tus credenciales para acceder al sistema</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<div className="text-center text-sm text-muted-foreground">Cargando...</div>}>
+              <LoginForm />
+            </Suspense>
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }

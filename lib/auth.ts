@@ -1,5 +1,6 @@
 import { createServerSupabaseClientSSR } from "./supabase-server";
 import { cookies } from "next/headers";
+import { DEFAULT_CLIENT_ID, isHiddenClient } from "./client-visibility";
 
 export type UserRole = "super_admin" | "client_admin" | "readonly";
 
@@ -62,13 +63,17 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     clients = (data || []).map((r: any) => r.clients).filter(Boolean);
   }
 
-  // Determine selected client from cookie
+  // Hidden clients (e.g. GRUNDFOS, not implemented yet) are not selectable.
+  clients = clients.filter((c) => !isHiddenClient(c));
+
+  // Determine selected client from cookie; otherwise the default client
+  // (INDUSTRY & LOGISTICS MANAGEMENT) when available, else the first one.
   const cookieStore = await cookies();
   const savedClientId = cookieStore.get(SELECTED_CLIENT_COOKIE)?.value;
   const selectedClientId =
     savedClientId && clients.some((c) => c.id === savedClientId)
       ? savedClientId
-      : clients[0]?.id ?? "";
+      : clients.find((c) => c.id === DEFAULT_CLIENT_ID)?.id ?? clients[0]?.id ?? "";
 
   // Load authorized group IDs for the selected client
   const { data: groups } = await supabase

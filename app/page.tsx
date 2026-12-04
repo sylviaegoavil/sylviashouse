@@ -12,7 +12,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { groupColor } from "@/lib/design-tokens";
 import { isSameLocalDay, previousMonth, shiftMonth } from "@/lib/utils";
 import { productionDinnersByDay, sumProductionDinners } from "@/lib/production-dinners";
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from "recharts";
 
 interface HomeGroup {
   id: string;
@@ -225,7 +225,7 @@ export default function HomePage() {
       .then(([current, previous]) => setStats({ month, compareMonth, current, previous }))
       .catch(() => setStatsError(true));
 
-    // Sparkline: raciones per day of the same month (orders + production dinners).
+    // Area chart: raciones per day of the same month (orders + production dinners).
     // Every day of the month is present; a day without data is 0.
     const [from, to] = monthRange(month);
     Promise.all([orderDatesOf(ids, from, to), productionDinnersByDay(supabase, ids, from, to)])
@@ -423,17 +423,35 @@ function TodayUploadsPanel({
 }
 
 /**
- * Mini line of raciones per day (single series: no legend, no axes, no grid).
+ * Area chart of raciones per day (single series: no legend, no grid, no Y axis).
  * Y starts at 0 so a day without data drops to the baseline instead of being hidden.
+ * A subtle baseline with a few day ticks gives the X scale.
  */
-function RationsSparkline({ data, month }: { data: DailyRations[]; month: string }) {
+function RationsChart({ data, month }: { data: DailyRations[]; month: string }) {
+  const lastDay = data.length;
+  const ticks = [1, 8, 15, 22, 29].filter((d) => d <= lastDay);
   return (
     <div className="mt-5 min-w-0">
-      <div className="mb-1 text-[12px] text-[#D9C4B6]">Raciones por día</div>
-      <div className="h-[64px] w-full">
+      <div className="mb-2 text-[12px] text-[#D9C4B6]">Raciones por día</div>
+      <div className="h-[180px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 6, right: 4, bottom: 2, left: 4 }}>
-            <XAxis dataKey="day" hide />
+          <AreaChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }}>
+            <defs>
+              <linearGradient id="rationsFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#F3D9C6" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#F3D9C6" stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+            <XAxis
+              dataKey="day"
+              ticks={ticks}
+              interval={0}
+              axisLine={{ stroke: "#5A4237" }}
+              tickLine={false}
+              tick={{ fill: "#A8958A", fontSize: 11 }}
+              tickMargin={6}
+              height={22}
+            />
             <YAxis hide domain={[0, "dataMax"]} />
             <Tooltip
               cursor={{ stroke: "#8A7366", strokeWidth: 1 }}
@@ -450,16 +468,17 @@ function RationsSparkline({ data, month }: { data: DailyRations[]; month: string
                 );
               }}
             />
-            <Line
+            <Area
               type="monotone"
               dataKey="value"
               stroke="#F3D9C6"
               strokeWidth={2}
+              fill="url(#rationsFill)"
               dot={false}
               activeDot={{ r: 4, fill: "#FFF6EE", stroke: "#2B1A14", strokeWidth: 2 }}
               isAnimationActive={false}
             />
-          </LineChart>
+          </AreaChart>
         </ResponsiveContainer>
       </div>
     </div>
@@ -520,7 +539,7 @@ function MonthOrdersCard({
               {stats.previous.toLocaleString("es-PE")} raciones
             </p>
           )}
-          {daily && <RationsSparkline data={daily} month={stats.month} />}
+          {daily && <RationsChart data={daily} month={stats.month} />}
         </>
       )}
 
