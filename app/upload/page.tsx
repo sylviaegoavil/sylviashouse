@@ -3,19 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { FileUploader } from "@/components/FileUploader";
-import { GroupSelector } from "@/components/GroupSelector";
+import Link from "next/link";
+import { groupColor } from "@/lib/design-tokens";
 import { UploadModeSelector } from "@/components/UploadModeSelector";
 import { ParsePreview, countDroppedByDiscardedRepeated } from "@/components/ParsePreview";
 import { DuplicateWarning } from "@/components/DuplicateWarning";
-import { Loader2, Send, CheckCircle } from "lucide-react";
+import { Loader2, Send, CheckCircle, ArrowRight } from "lucide-react";
 import type {
   ParsePreviewResult,
   ProcessOrdersResult,
@@ -25,6 +19,46 @@ import type {
   Group,
   Worker,
 } from "@/lib/types";
+
+interface RecentUpload {
+  groupId: string;
+  lastUploadAt: string;
+  count: number;
+  truncated?: boolean;
+}
+
+function isSameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function formatTime(d: Date): string {
+  return d.toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit" });
+}
+
+function timeAgo(d: Date, now: Date): string {
+  const mins = Math.round((now.getTime() - d.getTime()) / 60000);
+  if (mins < 1) return "Hace un momento";
+  if (mins < 60) return `Hace ${mins} min`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24 && isSameLocalDay(d, now)) return `Hace ${hours} h`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameLocalDay(d, yesterday)) return "Ayer";
+  const days = Math.max(2, Math.round(hours / 24));
+  if (days < 7) return `Hace ${days} días`;
+  return d.toLocaleDateString("es-PE", { day: "numeric", month: "short" });
+}
+
+function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#34201A] text-[12px] font-bold text-[#FFF6EE]">
+        {n}
+      </span>
+      <span className="text-[15px] font-bold text-[#34201A]">{children}</span>
+    </div>
+  );
+}
 
 export default function UploadPage() {
   const [groups, setGroups] = useState<Group[]>([]);
@@ -44,6 +78,7 @@ export default function UploadPage() {
   const [saving, setSaving] = useState(false);
   const [showDupWarning, setShowDupWarning] = useState(false);
   const [result, setResult] = useState<ProcessOrdersResult | null>(null);
+  const [recentUploads, setRecentUploads] = useState<RecentUpload[]>([]);
 
   // Load groups on mount
   useEffect(() => {
@@ -54,6 +89,16 @@ export default function UploadPage() {
       })
       .catch(() => toast.error("Error al cargar grupos"));
   }, []);
+
+  // Recent uploads (derived from orders, read-only). Refreshed after each save.
+  useEffect(() => {
+    fetch("/api/orders/recent-uploads")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) setRecentUploads(data);
+      })
+      .catch(() => {});
+  }, [result]);
 
   // Load workers when group changes
   useEffect(() => {
@@ -245,71 +290,210 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
     }
   }, [preview, handleSave]);
 
+  const now = new Date();
+  const recentByGroup = new Map(recentUploads.map((u) => [u.groupId, u]));
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-8">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Subir archivo TXT</h1>
-        <p className="text-muted-foreground mt-1">
-          Sube el archivo TXT exportado de un grupo de WhatsApp para procesar
-          los pedidos
+        <h1 className="text-3xl font-bold tracking-tight">Subir TXT</h1>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">
+          Procesa el chat exportado de un grupo de WhatsApp para registrar sus pedidos.
         </p>
       </div>
 
-      {/* Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Configuracion</CardTitle>
-          <CardDescription>
-            Selecciona el grupo y el modo de procesamiento
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <GroupSelector
-            groups={groups}
-            value={selectedGroupId}
-            onChange={setSelectedGroupId}
-            label="Grupo de WhatsApp"
-            placeholder="Seleccionar grupo..."
-            id="upload-group"
-          />
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">
+          {/* Configuration */}
+          <div className="flex flex-col gap-7 rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6">
+            <div className="flex flex-col gap-3">
+              <StepTitle n={1}>Grupo de WhatsApp</StepTitle>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">
+                {groups.map((g) => {
+                  const active = g.id === selectedGroupId;
+                  const last = recentByGroup.get(g.id);
+                  const lastDate = last ? new Date(last.lastUploadAt) : null;
+                  const loadedToday = lastDate ? isSameLocalDay(lastDate, now) : false;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setSelectedGroupId(g.id)}
+                      aria-pressed={active}
+                      className={`flex flex-col items-start gap-1 rounded-xl border-[1.5px] px-3.5 py-3 text-left transition-colors ${
+                        active
+                          ? "border-[#D9583C] bg-[#FDF1EA]"
+                          : "border-[#EADDD1] bg-white hover:border-[#DCCABE] hover:bg-[#FFF8F3]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 text-[14px] font-semibold text-[#34201A]">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-[2px]"
+                          style={{ background: groupColor(g.name) }}
+                        />
+                        {g.name}
+                      </span>
+                      <span
+                        className="text-[12px]"
+                        style={{ color: loadedToday ? "#8A7366" : "#A9412A" }}
+                      >
+                        {loadedToday && lastDate
+                          ? `Cargado hoy · ${formatTime(lastDate)}`
+                          : "Pendiente hoy"}
+                      </span>
+                    </button>
+                  );
+                })}
+                {groups.length === 0 && (
+                  <p className="text-[13px] text-[#8A7366]">Cargando grupos…</p>
+                )}
+              </div>
+            </div>
 
-          <UploadModeSelector
-            config={uploadConfig}
-            onChange={setUploadConfig}
-          />
+            <div className="flex flex-col gap-2.5">
+              <StepTitle n={2}>Modo de procesamiento</StepTitle>
+              <UploadModeSelector config={uploadConfig} onChange={setUploadConfig} />
+            </div>
 
-          <FileUploader
-            accept=".txt"
-            onFileSelect={setFile}
-            selectedFile={file}
-            onClear={() => {
-              setFile(null);
-              setPreview(null);
-              setResult(null);
-            }}
-            label="Arrastra el archivo TXT de WhatsApp aqui"
-          />
+            <div className="flex flex-col gap-3">
+              <StepTitle n={3}>Archivo</StepTitle>
+              <FileUploader
+                accept=".txt"
+                onFileSelect={setFile}
+                selectedFile={file}
+                onClear={() => {
+                  setFile(null);
+                  setPreview(null);
+                  setResult(null);
+                }}
+                label="Arrastra el .txt aquí o haz clic para elegirlo"
+                hint="En WhatsApp: ⋮ › Más › Exportar chat › Sin archivos"
+              />
+            </div>
 
-          <Button
-            onClick={handleProcess}
-            disabled={!file || !selectedGroupId || processing}
-            className="w-full"
-            size="lg"
-          >
-            {processing ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Procesando...
-              </>
-            ) : (
-              <>
-                <Send className="mr-2 h-4 w-4" />
-                Procesar archivo
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
+            <Button
+              onClick={handleProcess}
+              disabled={!file || !selectedGroupId || processing}
+              className="h-[46px] w-full rounded-xl text-[15px]"
+              size="lg"
+            >
+              {processing ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Procesando...
+                </>
+              ) : (
+                <>
+                  <Send className="mr-2 h-4 w-4" />
+                  Procesar archivo
+                </>
+              )}
+            </Button>
+          </div>
+
+          {/* Result */}
+          {result && (
+            <div className="flex flex-col gap-[18px] rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E7F0E1] text-[#3F6536]">
+                  <CheckCircle className="h-[22px] w-[22px]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[16px] font-bold text-[#34201A]">
+                    Pedidos guardados exitosamente
+                    {preview ? ` · ${preview.groupName}` : ""}
+                  </div>
+                  <div className="text-[13px] text-[#6E5A50]">Hace un momento</div>
+                </div>
+                {preview && (
+                  <Link
+                    href={`/groups/${preview.groupId}`}
+                    className="flex h-[38px] items-center gap-1.5 rounded-[10px] border border-[#E2D3C5] bg-[#FFFDFB] px-3.5 text-[13px] font-semibold text-[#34201A] hover:bg-[#FBF2EA]"
+                  >
+                    Ver en la grilla
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {[
+                  { label: "Pedidos creados", value: result.ordersCreated, color: "#3F6536" },
+                  { label: "Pedidos reemplazados", value: result.ordersReplaced, color: "#34201A" },
+                  { label: "Nuevos trabajadores", value: result.newWorkersAdded, color: "#34201A" },
+                  ...((result.adicionalesCreated ?? 0) > 0
+                    ? [{ label: "Adicionales guardados", value: result.adicionalesCreated ?? 0, color: "#6B3F5C" }]
+                    : []),
+                  ...(result.errors.length > 0
+                    ? [{ label: "Errores", value: result.errors.length, color: "#A9412A" }]
+                    : []),
+                ].map((t) => (
+                  <div key={t.label} className="rounded-[14px] bg-[#FBF6F0] px-4 py-3.5">
+                    <div className="text-[12px] text-[#8A7366]">{t.label}</div>
+                    <div
+                      className="mt-0.5 text-[24px] font-bold tabular-nums"
+                      style={{ color: t.color }}
+                    >
+                      {t.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setFile(null);
+                    setPreview(null);
+                    setResult(null);
+                  }}
+                >
+                  Procesar otro archivo
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Últimas cargas (derived from orders) */}
+        <div className="min-w-0 rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] px-[22px] pt-5 pb-2">
+          <h2 className="mb-2 text-[16px] font-bold text-[#34201A]">Últimas cargas</h2>
+          {recentUploads.length === 0 ? (
+            <p className="border-t border-[#F3EAE1] py-3 text-[13px] text-[#8A7366]">
+              Aún no hay cargas registradas.
+            </p>
+          ) : (
+            recentUploads.map((u) => {
+              const g = groups.find((x) => x.id === u.groupId);
+              const d = new Date(u.lastUploadAt);
+              return (
+                <div
+                  key={u.groupId}
+                  className="flex items-center gap-3 border-t border-[#F3EAE1] py-3"
+                >
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                    style={{ background: groupColor(g?.name ?? "") }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-semibold text-[#34201A]">
+                      {g?.name ?? "Grupo"}
+                    </div>
+                    <div className="text-[12px] text-[#8A7366]">
+                      {timeAgo(d, now)} ·{" "}
+                      {d.toLocaleDateString("es-PE", { day: "numeric", month: "short" })},{" "}
+                      {formatTime(d)}
+                    </div>
+                  </div>
+                  <span className="text-[13px] tabular-nums text-[#4A342B]">
+                    {u.count}
+                    {u.truncated ? "+" : ""} pedidos
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
 
       {/* Preview */}
       {preview && !result && (
@@ -378,44 +562,6 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
             </Button>
           </div>
         </>
-      )}
-
-      {/* Result */}
-      {result && (
-        <Card className="border-green-200 bg-green-50/50">
-          <CardHeader>
-            <CardTitle className="text-green-700">
-              Pedidos guardados exitosamente
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <p>Pedidos creados: <strong>{result.ordersCreated}</strong></p>
-            <p>Pedidos reemplazados: <strong>{result.ordersReplaced}</strong></p>
-            {(result.adicionalesCreated ?? 0) > 0 && (
-              <p>Adicionales guardados: <strong>{result.adicionalesCreated}</strong></p>
-            )}
-            <p>
-              Nuevos trabajadores: <strong>{result.newWorkersAdded}</strong>
-            </p>
-            {result.errors.length > 0 && (
-              <p className="text-destructive">
-                Errores: <strong>{result.errors.length}</strong>
-              </p>
-            )}
-            <div className="pt-4">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setFile(null);
-                  setPreview(null);
-                  setResult(null);
-                }}
-              >
-                Procesar otro archivo
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
       )}
 
       {/* Duplicate warning dialog */}

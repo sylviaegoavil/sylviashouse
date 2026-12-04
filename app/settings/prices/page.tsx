@@ -140,21 +140,21 @@ export default function PricesPage() {
   const productEntries = Object.entries(localPP).sort(([, a], [, b]) => a.name.localeCompare(b.name));
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Precios por mes</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">
             Cada mes tiene sus propios precios. Si un mes no tiene precio propio, hereda del mes anterior más reciente.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
-            className="rounded-md border border-input px-3 py-2 text-sm bg-white">
+            className="rounded-[10px] border border-input px-3 py-2 text-sm bg-white">
             {MONTHS_ES.slice(1).map((name, i) => <option key={i + 1} value={i + 1}>{name}</option>)}
           </select>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded-md border border-input px-3 py-2 text-sm bg-white">
+            className="rounded-[10px] border border-input px-3 py-2 text-sm bg-white">
             {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>

@@ -255,10 +255,10 @@ export default function ProductsPage() {
   if (loading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Productos Manuales</h1>
-        <p className="text-muted-foreground">Registra café, tortas, gaseosas y otros productos por día y grupo.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Registra café, tortas, gaseosas y otros productos por día y grupo.</p>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
@@ -273,7 +273,7 @@ export default function ProductsPage() {
               <select
                 value={formProductType}
                 onChange={(e) => setFormProductType(e.target.value)}
-                className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
               >
                 {productTypes.map((pt) => (
                   <option key={pt.id} value={pt.id}>{pt.name} — S/.{pt.unit_price}</option>
@@ -285,7 +285,7 @@ export default function ProductsPage() {
               <select
                 value={formGroup}
                 onChange={(e) => setFormGroup(e.target.value)}
-                className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>{g.name}</option>
@@ -299,7 +299,7 @@ export default function ProductsPage() {
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -309,7 +309,7 @@ export default function ProductsPage() {
                   min={1}
                   value={formQty}
                   onChange={(e) => setFormQty(Number(e.target.value))}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
             </div>
@@ -319,7 +319,7 @@ export default function ProductsPage() {
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 placeholder="Ej. reposición, evento especial, etc."
-                className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
               />
             </div>
             <Button onClick={saveProduct} disabled={saving} className="w-full bg-amber-700 hover:bg-amber-800 text-white">
@@ -419,7 +419,7 @@ export default function ProductsPage() {
                 <select
                   value={bulkMonth}
                   onChange={(e) => setBulkMonth(Number(e.target.value))}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 >
                   {MONTHS.map((m) => (
                     <option key={m.value} value={m.value}>{m.label}</option>
@@ -431,7 +431,7 @@ export default function ProductsPage() {
                 <select
                   value={bulkYear}
                   onChange={(e) => setBulkYear(Number(e.target.value))}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 >
                   {Array.from({ length: 12 }, (_, i) => 2024 + i).map((y) => (
                     <option key={y} value={y}>{y}</option>
@@ -446,7 +446,7 @@ export default function ProductsPage() {
                 <select
                   value={bulkPT}
                   onChange={(e) => setBulkPT(e.target.value)}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 >
                   {productTypes.map((pt) => (
                     <option key={pt.id} value={pt.id}>{pt.name} — S/.{pt.unit_price}</option>
@@ -458,7 +458,7 @@ export default function ProductsPage() {
                 <select
                   value={bulkGroup}
                   onChange={(e) => setBulkGroup(e.target.value)}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 >
                   {groups.map((g) => (
                     <option key={g.id} value={g.id}>{g.name}</option>
@@ -472,7 +472,7 @@ export default function ProductsPage() {
                   min={1}
                   value={bulkQty}
                   onChange={(e) => setBulkQty(Number(e.target.value))}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
               <div className="flex flex-col gap-1">
@@ -480,7 +480,7 @@ export default function ProductsPage() {
                 <select
                   value={bulkConflict}
                   onChange={(e) => setBulkConflict(e.target.value as "skip" | "overwrite")}
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="skip">Saltar (conservar existente)</option>
                   <option value="overwrite">Sobreescribir cantidad</option>
@@ -537,14 +537,14 @@ export default function ProductsPage() {
             <select
               value={month}
               onChange={(e) => setMonth(Number(e.target.value))}
-              className="rounded border border-input px-2 py-1.5 text-sm"
+              className="rounded-[10px] border border-input px-2 py-1.5 text-sm"
             >
               {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
             <select
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
-              className="rounded border border-input px-2 py-1.5 text-sm"
+              className="rounded-[10px] border border-input px-2 py-1.5 text-sm"
             >
               {Array.from({ length: 12 }, (_, i) => 2024 + i).map((y) => (
                 <option key={y} value={y}>{y}</option>
@@ -558,13 +558,13 @@ export default function ProductsPage() {
               min={`${year}-${String(month).padStart(2, "0")}-01`}
               max={`${year}-${String(month).padStart(2, "0")}-31`}
               title="Filtrar por día"
-              className="rounded border border-input px-2 py-1.5 text-sm"
+              className="rounded-[10px] border border-input px-2 py-1.5 text-sm"
             />
             {/* Product filter */}
             <select
               value={filterProduct}
               onChange={(e) => setFilterProduct(e.target.value)}
-              className="rounded border border-input px-2 py-1.5 text-sm"
+              className="rounded-[10px] border border-input px-2 py-1.5 text-sm"
             >
               <option value="">Todos los productos</option>
               {productTypes.map((pt) => (
@@ -575,7 +575,7 @@ export default function ProductsPage() {
             <select
               value={filterGroup}
               onChange={(e) => setFilterGroup(e.target.value)}
-              className="rounded border border-input px-2 py-1.5 text-sm"
+              className="rounded-[10px] border border-input px-2 py-1.5 text-sm"
             >
               <option value="">Todos los grupos</option>
               {groups.map((g) => (
@@ -609,29 +609,29 @@ export default function ProductsPage() {
                       <tr key={p.id} className="border-b bg-amber-50/40">
                         <td className="py-1.5">
                           <input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm w-full" />
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-full" />
                         </td>
                         <td className="py-1.5">
                           <select value={editPT} onChange={(e) => setEditPT(e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm w-full">
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-full">
                             {productTypes.map((pt) => <option key={pt.id} value={pt.id}>{pt.name}</option>)}
                           </select>
                         </td>
                         <td className="py-1.5">
                           <select value={editGrp} onChange={(e) => setEditGrp(e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm w-full">
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-full">
                             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                           </select>
                         </td>
                         <td className="py-1.5 text-right">
                           <input type="number" min={1} value={editQty} onChange={(e) => setEditQty(Number(e.target.value))}
-                            className="rounded border border-input px-2 py-1 text-sm w-20 text-right" />
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-20 text-right" />
                         </td>
                         <td className="py-1.5 text-right text-muted-foreground text-sm">—</td>
                         <td className="py-1.5">
                           <input value={editNotes} onChange={(e) => setEditNotes(e.target.value)}
                             placeholder="Comentario"
-                            className="rounded border border-input px-2 py-1 text-sm w-full" />
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-full" />
                         </td>
                         <td className="py-1.5 text-right">
                           <div className="flex justify-end gap-1">

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Trash2 } from "lucide-react";
-import { MonthSelector } from "./MonthSelector";
+import { Search, Trash2, X } from "lucide-react";
 import type { Worker, Order, Group } from "@/lib/types";
+import { C, FONT } from "@/lib/design-tokens";
 
 export interface ManualProductRow {
   productName: string;
@@ -17,8 +17,6 @@ interface AttendanceGridProps {
   adicionales: Record<string, number>;
   manualProducts?: ManualProductRow[];
   month: string; // "YYYY-MM"
-  onMonthChange: (month: string) => void;
-  extraHeaderActions?: React.ReactNode;
   noOrderDays?: Set<number>;       // day numbers (1-31) marked as no-order
   canMarkNoOrder?: boolean;        // show toggle buttons (admin only)
   onToggleNoOrderDay?: (day: number) => void;
@@ -30,9 +28,6 @@ interface AttendanceGridProps {
 const DAY_NAMES_SHORT = ["D", "L", "M", "Mi", "J", "V", "S"];
 
 // ─── Cell tooltip ────────────────────────────────────────────────────────────
-
-// Color for the number of cells that contain at least one special-price order
-const SPECIAL_COLOR = "#C1440E";
 
 function isSpecial(o: Order): boolean {
   return o.special_price != null;
@@ -97,13 +92,79 @@ function CellTooltip({
             top: pos.top - 8,
             left: pos.left,
             transform: "translateX(-50%) translateY(-100%)",
+            background: C.dark,
+            color: C.cream,
           }}
-          className="z-50 rounded-md bg-gray-900 text-white px-2.5 py-1.5 text-xs shadow-lg pointer-events-none whitespace-pre-line max-w-[240px] leading-relaxed"
+          className="z-50 rounded-lg px-2.5 py-1.5 text-xs font-medium shadow-lg pointer-events-none whitespace-pre-line max-w-[240px] leading-relaxed text-left"
         >
           {content}
         </div>
       )}
     </span>
+  );
+}
+
+// ─── Visual helpers ──────────────────────────────────────────────────────────
+
+/** Badge style for a worker cell: pedido / doble / especial (design legend). */
+function cellBadgeStyle(count: number, hasSpecial: boolean): React.CSSProperties {
+  const base: React.CSSProperties = {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 20,
+    height: 20,
+    maxWidth: "calc(100% - 2px)",
+    borderRadius: 5,
+    fontSize: 11,
+    fontWeight: 700,
+    fontVariantNumeric: "tabular-nums",
+    verticalAlign: "middle",
+  };
+  if (hasSpecial) {
+    return { ...base, background: "#FFFFFF", color: C.special, boxShadow: `inset 0 0 0 1.5px ${C.special}` };
+  }
+  if (count >= 2) return { ...base, background: C.doubleBg, color: "#FFFFFF" };
+  return { ...base, background: C.orderBg, color: C.orderFg };
+}
+
+function LegendItem({ swatch, label }: { swatch: React.CSSProperties; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: 6,
+          fontSize: 11,
+          fontWeight: 700,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          ...swatch,
+        }}
+      >
+        {swatch.color ? (label === "Doble" ? "2" : "1") : ""}
+      </span>
+      {label}
+    </span>
+  );
+}
+
+function StatCard({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div
+      className="rounded-2xl px-[18px] py-3.5"
+      style={{ background: C.cardBg, border: `1px solid ${C.cardBorder}` }}
+    >
+      <div className="text-xs" style={{ color: C.muted }}>{label}</div>
+      <div
+        className="mt-1 text-2xl font-bold"
+        style={{ color, fontVariantNumeric: "tabular-nums" }}
+      >
+        {value}
+      </div>
+    </div>
   );
 }
 
@@ -116,8 +177,6 @@ export function AttendanceGrid({
   adicionales,
   manualProducts = [],
   month,
-  onMonthChange,
-  extraHeaderActions,
   noOrderDays,
   canMarkNoOrder = false,
   onToggleNoOrderDay,
@@ -249,347 +308,459 @@ export function AttendanceGrid({
     group.name.includes("PRODUCCION") ||
     group.name.includes("PRODUCCIÓN");
 
+  // ── Summary cards (read-only derivations of the data above) ──
+  const grandTotal =
+    dayTotals.reduce((a, b) => a + b, 0) + adicPerDay.reduce((a, b) => a + b, 0);
+  const loadedDays = days.filter(
+    (d, i) => dayTotals[i] + (adicPerDay[i] || 0) > 0 || (noOrderDays?.has(d) ?? false)
+  ).length;
+  const specialCount = orders.filter((o) => !o.is_additional && o.worker_id && isSpecial(o)).length;
+
+  // ── Shared cell styles ──
+  const colBg = (d: number, i: number) =>
+    selectedDay === d ? C.selectedCol : dayOfWeek[i] === 0 ? C.sundayCol : undefined;
+  const nameCellStyle: React.CSSProperties = {
+    background: C.cardBg,
+    borderBottom: `1px solid ${C.rowLine}`,
+    borderRight: `1px solid ${C.line}`,
+  };
+  const bodyCellBorder: React.CSSProperties = { borderBottom: `1px solid ${C.rowLine}` };
+  const totalCellStyle: React.CSSProperties = {
+    borderBottom: `1px solid ${C.rowLine}`,
+    borderLeft: `1px solid ${C.line}`,
+    fontVariantNumeric: "tabular-nums",
+  };
+  const extrasLabel = "sticky left-0 z-10 px-3.5 h-10 font-semibold whitespace-nowrap overflow-hidden text-ellipsis";
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-semibold">{group.excel_tab}</h3>
-          <p className="text-sm text-muted-foreground">{group.name}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Search */}
-          <div className="relative">
+    <div className="flex flex-col gap-5" style={{ fontFamily: FONT.sans, color: C.ink }}>
+      {/* Summary cards */}
+      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+        <StatCard label="Pedidos del mes" value={grandTotal.toLocaleString("es-PE")} color={C.ink} />
+        <StatCard label="Trabajadores" value={String(workersWithOrders.length)} color={C.ink} />
+        <StatCard
+          label="Días cargados"
+          value={`${loadedDays}/${daysInMonth}`}
+          color={loadedDays === daysInMonth ? C.ok : C.warn}
+        />
+        <StatCard label="Pedidos especiales" value={String(specialCount)} color={specialCount ? C.special : C.ink} />
+      </div>
+
+      {/* Grid card */}
+      <div
+        className="rounded-[20px]"
+        style={{ background: C.cardBg, border: `1px solid ${C.cardBorder}` }}
+      >
+        {/* Toolbar: search + day filter + legend */}
+        <div
+          className="flex flex-wrap items-center gap-3 px-[18px] py-3.5"
+          style={{ borderBottom: `1px solid ${C.cardBorder}` }}
+        >
+          <label
+            className="flex h-9 w-[280px] items-center gap-2 rounded-[10px] px-3"
+            style={{ border: `1px solid ${C.inputBorder}`, background: "#FFFFFF" }}
+          >
+            <Search className="h-4 w-4 shrink-0" style={{ color: C.icon }} />
             <input
               type="text"
-              placeholder="Buscar por nombre o DNI..."
+              placeholder="Buscar trabajador o DNI"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="rounded-md border border-input px-3 py-1.5 text-sm w-52 pr-7 bg-background"
+              className="flex-1 min-w-0 border-0 bg-transparent text-[13px] outline-none"
+              style={{ color: C.ink }}
             />
             {search && (
-              <button
-                onClick={() => setSearch("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs"
-              >
-                ✕
+              <button onClick={() => setSearch("")} title="Limpiar búsqueda" style={{ color: C.icon }}>
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
-          </div>
-          {/* Day filter */}
+          </label>
           <select
             value={selectedDay ?? ""}
             onChange={(e) => setSelectedDay(e.target.value ? Number(e.target.value) : null)}
-            className="rounded-md border border-input px-2 py-1.5 text-sm bg-background"
+            className="h-9 rounded-[10px] px-2.5 text-[13px] font-medium outline-none"
+            style={{ border: `1px solid ${C.inputBorder}`, background: "#FFFFFF", color: C.ink }}
           >
             <option value="">Todos los días</option>
-            {days.map((d) => <option key={d} value={d}>{d}</option>)}
+            {days.map((d) => <option key={d} value={d}>Día {d}</option>)}
           </select>
-          <MonthSelector value={month} onChange={onMonthChange} />
-          {extraHeaderActions}
+          <div className="ml-auto flex flex-wrap items-center gap-4 text-xs" style={{ color: C.mutedStrong }}>
+            <LegendItem label="Pedido" swatch={{ background: C.orderBg, color: C.orderFg }} />
+            <LegendItem label="Doble" swatch={{ background: C.doubleBg, color: "#FFFFFF" }} />
+            <LegendItem
+              label="Especial"
+              swatch={{ background: "#FFFFFF", color: C.special, boxShadow: `inset 0 0 0 1.5px ${C.special}` }}
+            />
+            <LegendItem label="Domingo" swatch={{ background: C.sundayHead }} />
+          </div>
         </div>
-      </div>
 
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="min-w-full text-sm">
-          <thead>
-            {/* Day numbers row */}
-            <tr className="bg-muted">
-              <th className="sticky left-0 z-10 bg-muted px-2 py-1 text-left min-w-[60px]">
-                DNI
-              </th>
-              <th className="sticky left-[60px] z-10 bg-muted px-2 py-1 text-left min-w-[160px]">
-                NOMBRES
-              </th>
-              {days.map((d, i) => {
-                const isWeekend = dayOfWeek[i] === 0 || dayOfWeek[i] === 6;
-                const dayTotal = dayTotals[i] + (adicPerDay[i] || 0);
-                const isMarked = noOrderDays?.has(d) ?? false;
-                const showToggle = canMarkNoOrder && dayTotal === 0;
-                const dateStr = `${year}-${String(monthNum).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        {/* Table — scrolls inside the card so header and totals stay visible */}
+        <div className="overflow-auto max-h-[72vh] rounded-b-[20px]">
+          <table
+            className="w-full min-w-[1100px] text-xs"
+            style={{ tableLayout: "fixed", borderCollapse: "separate", borderSpacing: 0 }}
+          >
+            <thead>
+              <tr>
+                <th
+                  className="sticky left-0 top-0 z-30 w-[220px] px-3.5 py-2 text-left text-[11px] font-semibold uppercase"
+                  style={{
+                    background: C.headBg,
+                    color: C.muted,
+                    letterSpacing: "0.04em",
+                    borderBottom: `1px solid ${C.line}`,
+                    borderRight: `1px solid ${C.line}`,
+                  }}
+                >
+                  Trabajador
+                </th>
+                {days.map((d, i) => {
+                  const isSunday = dayOfWeek[i] === 0;
+                  const dayTotal = dayTotals[i] + (adicPerDay[i] || 0);
+                  const isMarked = noOrderDays?.has(d) ?? false;
+                  const showToggle = canMarkNoOrder && dayTotal === 0;
+                  const dateStr = `${year}-${String(monthNum).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                  return (
+                    <th
+                      key={d}
+                      className="group/daycol sticky top-0 z-20 py-1.5 text-center align-top"
+                      style={{
+                        background: selectedDay === d ? C.selectedHead : isSunday ? C.sundayHead : C.headBg,
+                        borderBottom: `1px solid ${C.line}`,
+                        opacity: isMarked && selectedDay !== d ? 0.6 : 1,
+                      }}
+                    >
+                      <div
+                        className="text-[9px] font-semibold"
+                        style={{ color: isSunday ? C.sundayText : C.muted }}
+                      >
+                        {DAY_NAMES_SHORT[dayOfWeek[i]]}
+                      </div>
+                      <div
+                        className="text-xs font-bold"
+                        style={{ color: C.ink, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em" }}
+                      >
+                        {d}
+                      </div>
+                      {isSuperAdmin && dayTotal > 0 && (
+                        <button
+                          onClick={() => onDeleteDay?.(d, dayTotal, dateStr)}
+                          title={`Borrar todos los pedidos del día ${d} (${dayTotal})`}
+                          className="opacity-0 group-hover/daycol:opacity-100 transition-opacity mt-0.5 block mx-auto"
+                          style={{ color: C.accent }}
+                        >
+                          <Trash2 className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                      {showToggle && (
+                        <button
+                          onClick={() => onToggleNoOrderDay?.(d)}
+                          title={isMarked ? "Quitar marca 'sin pedidos'" : "Marcar como sin pedidos"}
+                          className="text-[10px] leading-none mt-0.5 block mx-auto w-full cursor-pointer"
+                          style={{ color: isMarked ? C.muted : C.line }}
+                        >
+                          Ø
+                        </button>
+                      )}
+                    </th>
+                  );
+                })}
+                <th
+                  className="sticky top-0 z-20 w-[56px] px-2.5 py-2 text-right text-[11px] font-semibold uppercase"
+                  style={{
+                    background: C.headBg,
+                    color: C.muted,
+                    letterSpacing: "0.04em",
+                    borderBottom: `1px solid ${C.line}`,
+                    borderLeft: `1px solid ${C.line}`,
+                  }}
+                >
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Worker rows */}
+              {activeWorkers.map((worker) => {
+                const dayMap = orderMap.get(worker.id);
+                const rowTotal = dayMap
+                  ? Array.from(dayMap.values()).reduce((a, b) => a + b.length, 0)
+                  : 0;
+
                 return (
-                  <th
-                    key={d}
-                    className={`group/daycol px-1 py-1 text-center min-w-[32px] ${
-                      selectedDay === d ? "bg-blue-100 ring-1 ring-inset ring-blue-300" :
-                      isWeekend ? "bg-amber-50" : ""
-                    } ${isMarked && selectedDay !== d ? "bg-gray-50" : ""}`}
-                  >
-                    <div className="text-xs text-muted-foreground">
-                      {DAY_NAMES_SHORT[dayOfWeek[i]]}
-                    </div>
-                    <div>{d}</div>
-                    {isSuperAdmin && dayTotal > 0 && (
-                      <button
-                        onClick={() => onDeleteDay?.(d, dayTotal, dateStr)}
-                        title={`Borrar todos los pedidos del día ${d} (${dayTotal})`}
-                        className="opacity-0 group-hover/daycol:opacity-100 transition-opacity text-red-400 hover:text-red-600 mt-0.5 block mx-auto"
+                  <tr key={worker.id} className="group/row">
+                    <td
+                      className="sticky left-0 z-10 h-10 px-3.5 overflow-hidden group-hover/row:!bg-[#FDF7F1]"
+                      style={nameCellStyle}
+                    >
+                      <div
+                        title={worker.full_name}
+                        className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis leading-tight"
                       >
-                        <Trash2 className="h-2.5 w-2.5" />
-                      </button>
-                    )}
-                    {showToggle && (
-                      <button
-                        onClick={() => onToggleNoOrderDay?.(d)}
-                        title={isMarked ? "Quitar marca 'sin pedidos'" : "Marcar como sin pedidos"}
-                        className={`text-[10px] leading-none mt-0.5 block mx-auto w-full ${
-                          isMarked
-                            ? "text-gray-400 cursor-pointer"
-                            : "text-gray-200 hover:text-gray-400 cursor-pointer"
-                        }`}
+                        {worker.full_name}
+                      </div>
+                      <div
+                        className="text-[10px] leading-tight"
+                        style={{ fontFamily: FONT.mono, color: C.faint }}
                       >
-                        Ø
-                      </button>
-                    )}
-                  </th>
+                        {worker.doc_number}
+                      </div>
+                    </td>
+                    {days.map((d, i) => {
+                      const cellOrders = dayMap?.get(String(d)) ?? [];
+                      const count = cellOrders.length;
+                      const hasNotes = cellOrders.some((o) => o.notes);
+                      const hasSpecial = cellOrders.some(isSpecial);
+                      const showTooltip = count > 1 || hasNotes || hasSpecial;
+                      const badge = count > 0
+                        ? <span style={cellBadgeStyle(count, hasSpecial)}>{count}</span>
+                        : null;
+
+                      return (
+                        <td
+                          key={d}
+                          className="p-0 text-center group-hover/row:!bg-[#FDF7F1]"
+                          style={{ ...bodyCellBorder, background: colBg(d, i) }}
+                        >
+                          {badge && (showTooltip ? (
+                            <CellTooltip content={buildTooltipText(cellOrders)}>{badge}</CellTooltip>
+                          ) : badge)}
+                        </td>
+                      );
+                    })}
+                    <td
+                      className="px-2.5 text-right text-[13px] font-bold group-hover/row:!bg-[#FDF7F1]"
+                      style={totalCellStyle}
+                    >
+                      {rowTotal || ""}
+                    </td>
+                  </tr>
                 );
               })}
-              <th className="px-2 py-1 text-center bg-muted font-bold min-w-[40px]">
-                TOTAL
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {/* Worker rows */}
-            {activeWorkers.map((worker) => {
-              const dayMap = orderMap.get(worker.id);
-              const rowTotal = dayMap
-                ? Array.from(dayMap.values()).reduce((a, b) => a + b.length, 0)
-                : 0;
 
-              return (
-                <tr key={worker.id} className="border-t hover:bg-muted/30">
-                  <td className="sticky left-0 z-10 bg-background px-2 py-1 font-mono text-xs">
-                    {worker.doc_number}
-                  </td>
-                  <td className="sticky left-[60px] z-10 bg-background px-2 py-1 font-medium whitespace-nowrap">
-                    {worker.full_name}
-                  </td>
-                  {days.map((d, i) => {
-                    const cellOrders = dayMap?.get(String(d)) ?? [];
-                    const count = cellOrders.length;
-                    const isWeekend =
-                      dayOfWeek[i] === 0 || dayOfWeek[i] === 6;
-                    const hasNotes = cellOrders.some((o) => o.notes);
-                    const hasSpecial = cellOrders.some(isSpecial);
-                    const showTooltip = count > 1 || hasNotes || hasSpecial;
-
-                    return (
-                      <td
-                        key={d}
-                        className={`px-1 py-1 text-center ${
-                          selectedDay === d ? "bg-blue-50" :
-                          isWeekend ? "bg-amber-50/50" : ""
-                        } ${
-                          count > 0
-                            ? hasSpecial ? "font-bold" : "text-green-700 font-bold"
-                            : "text-muted-foreground/30"
-                        }`}
-                        style={count > 0 && hasSpecial ? { color: SPECIAL_COLOR } : undefined}
-                      >
-                        {count > 0 ? (
-                          showTooltip ? (
-                            <CellTooltip
-                              content={buildTooltipText(cellOrders)}
-                            >
-                              {count}
-                            </CellTooltip>
-                          ) : (
-                            count
-                          )
-                        ) : (
-                          ""
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className="px-2 py-1 text-center font-bold border-l">
-                    {rowTotal || ""}
+              {/* No results row */}
+              {search && activeWorkers.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={daysInMonth + 2}
+                    className="px-4 py-6 text-center text-sm"
+                    style={{ ...bodyCellBorder, color: C.muted }}
+                  >
+                    No se encontró el trabajador
                   </td>
                 </tr>
-              );
-            })}
+              )}
 
-            {/* No results row */}
-            {search && activeWorkers.length === 0 && (
-              <tr className="border-t">
-                <td colSpan={daysInMonth + 3} className="px-4 py-4 text-center text-sm text-muted-foreground">
-                  No se encontró el trabajador
+              {/* Extras section header */}
+              <tr>
+                <td
+                  colSpan={daysInMonth + 2}
+                  className="px-3.5 pt-2.5 pb-2 text-[11px] font-bold"
+                  style={{ background: C.headBg, color: C.muted, letterSpacing: "0.08em", borderBottom: `1px solid ${C.line}` }}
+                >
+                  <span className="sticky left-3.5">ADICIONALES Y PRODUCTOS</span>
                 </td>
               </tr>
-            )}
 
-            {/* NN row (only for APT and PRODUCCION) */}
-            {showNNRow && (
-              <tr className="border-t bg-amber-50/30">
-                <td className="sticky left-0 z-10 bg-amber-50/30 px-2 py-1"></td>
-                <td className="sticky left-[60px] z-10 bg-amber-50/30 px-2 py-1 font-medium">
-                  NN
-                </td>
-                {days.map((d) => (
-                  <td
-                    key={d}
-                    className="px-1 py-1 text-center text-muted-foreground"
-                  >
-                    {/* NN values would come from unmatched orders */}
-                  </td>
-                ))}
-                <td className="px-2 py-1 text-center font-bold border-l"></td>
-              </tr>
-            )}
-
-            {/* ADICIONALES row */}
-            <tr className="border-t bg-blue-50/30">
-              <td className="sticky left-0 z-10 bg-blue-50/30 px-2 py-1"></td>
-              <td className="sticky left-[60px] z-10 bg-blue-50/30 px-2 py-1 font-medium">
-                ADICIONALES
-              </td>
-              {days.map((d, i) => {
-                const count = adicPerDay[i] || 0;
-                const waCount = adicWaPerDay[i] || 0;
-                const dayAdic = adicManualByDay.get(d) ?? [];
-                // is_additional rows saved from the TXT (source='whatsapp') vs. added by hand ('manual')
-                const txtOrders = dayAdic.filter((o) => o.source === "whatsapp");
-                const manualOrders = dayAdic.filter((o) => o.source !== "whatsapp");
-                const needsTooltip = count > 0 && (
-                  (waCount > 0 || txtOrders.length > 0) && manualOrders.length > 0 ||
-                  dayAdic.some((o) => o.notes)
-                );
-                const tooltipLines: string[] = [`${count} adicional${count !== 1 ? "es" : ""}`];
-                if (waCount > 0) tooltipLines.push(`- WhatsApp: ${waCount}`);
-                if (txtOrders.length > 0) {
-                  const notes = txtOrders.flatMap((o) => (o.notes ? [o.notes] : []));
-                  tooltipLines.push(notes.length > 0
-                    ? `- TXT: ${txtOrders.length} — ${notes.join("; ")}`
-                    : `- TXT: ${txtOrders.length}`
-                  );
-                }
-                if (manualOrders.length > 0) {
-                  const notes = manualOrders.flatMap((o) => (o.notes ? [o.notes] : []));
-                  tooltipLines.push(notes.length > 0
-                    ? `- Manual: ${manualOrders.length} — ${notes.join("; ")}`
-                    : `- Manual: ${manualOrders.length}`
-                  );
-                }
-                return (
-                  <td
-                    key={d}
-                    className="px-1 py-1 text-center text-blue-700 font-medium"
-                  >
-                    {count > 0 ? (
-                      needsTooltip ? (
-                        <CellTooltip content={tooltipLines.join("\n")}>{count}</CellTooltip>
-                      ) : count
-                    ) : ""}
-                  </td>
-                );
-              })}
-              <td className="px-2 py-1 text-center font-bold border-l text-blue-700">
-                {adicPerDay.reduce((a, b) => a + b, 0) || ""}
-              </td>
-            </tr>
-
-            {/* Manual product rows */}
-            {manualProducts.map((row) => {
-              const rowTotal = Object.values(row.dailyEntries).reduce(
-                (sum, entries) => sum + entries.reduce((s, e) => s + e.qty, 0), 0
-              );
-              return (
-                <tr key={row.productName} className="border-t bg-purple-50/30">
-                  <td className="sticky left-0 z-10 bg-purple-50/30 px-2 py-1"></td>
-                  <td className="sticky left-[60px] z-10 bg-purple-50/30 px-2 py-1 font-medium text-purple-800 whitespace-nowrap">
-                    {row.productName.toUpperCase()}
-                  </td>
-                  {days.map((d) => {
-                    const entries = row.dailyEntries[String(d)] ?? [];
-                    const qty = entries.reduce((s, e) => s + e.qty, 0);
-                    if (qty === 0) return <td key={d} className="px-1 py-1 text-center text-purple-700 font-medium"></td>;
-                    const tooltipLines = [`${row.productName}: ${qty} unidad${qty !== 1 ? "es" : ""}`];
-                    for (const e of entries) {
-                      tooltipLines.push(e.notes ? `— ${e.qty} × ${e.notes}` : `— ${e.qty} unidad${e.qty !== 1 ? "es" : ""}`);
-                    }
-                    return (
-                      <td key={d} className="px-1 py-1 text-center text-purple-700 font-medium">
-                        <CellTooltip content={tooltipLines.join("\n")}>{qty}</CellTooltip>
-                      </td>
-                    );
-                  })}
-                  <td className="px-2 py-1 text-center font-bold border-l text-purple-700">
-                    {rowTotal || ""}
-                  </td>
+              {/* NN row (only for APT and PRODUCCION) */}
+              {showNNRow && (
+                <tr>
+                  <td className={extrasLabel} style={{ ...nameCellStyle, color: C.plum }}>NN</td>
+                  {days.map((d, i) => (
+                    <td key={d} style={{ ...bodyCellBorder, background: colBg(d, i) }}>
+                      {/* NN values would come from unmatched orders */}
+                    </td>
+                  ))}
+                  <td style={totalCellStyle}></td>
                 </tr>
-              );
-            })}
+              )}
 
-            {/* TOTALS row */}
-            <tr className="border-t-2 bg-muted font-bold">
-              <td className="sticky left-0 z-10 bg-muted px-2 py-1"></td>
-              <td className="sticky left-[60px] z-10 bg-muted px-2 py-1">
-                {group.name.includes("CENA") ? "CENAS" : "ALMUERZOS"}
-              </td>
-              {days.map((d, i) => {
-                const total = dayTotals[i] + (adicPerDay[i] || 0);
-                const isMarked = noOrderDays?.has(d) ?? false;
+              {/* ADICIONALES row */}
+              <tr>
+                <td className={extrasLabel} style={{ ...nameCellStyle, color: C.plum }}>Adicionales</td>
+                {days.map((d, i) => {
+                  const count = adicPerDay[i] || 0;
+                  const waCount = adicWaPerDay[i] || 0;
+                  const dayAdic = adicManualByDay.get(d) ?? [];
+                  // is_additional rows saved from the TXT (source='whatsapp') vs. added by hand ('manual')
+                  const txtOrders = dayAdic.filter((o) => o.source === "whatsapp");
+                  const manualOrders = dayAdic.filter((o) => o.source !== "whatsapp");
+                  const needsTooltip = count > 0 && (
+                    (waCount > 0 || txtOrders.length > 0) && manualOrders.length > 0 ||
+                    dayAdic.some((o) => o.notes)
+                  );
+                  const tooltipLines: string[] = [`${count} adicional${count !== 1 ? "es" : ""}`];
+                  if (waCount > 0) tooltipLines.push(`- WhatsApp: ${waCount}`);
+                  if (txtOrders.length > 0) {
+                    const notes = txtOrders.flatMap((o) => (o.notes ? [o.notes] : []));
+                    tooltipLines.push(notes.length > 0
+                      ? `- TXT: ${txtOrders.length} — ${notes.join("; ")}`
+                      : `- TXT: ${txtOrders.length}`
+                    );
+                  }
+                  if (manualOrders.length > 0) {
+                    const notes = manualOrders.flatMap((o) => (o.notes ? [o.notes] : []));
+                    tooltipLines.push(notes.length > 0
+                      ? `- Manual: ${manualOrders.length} — ${notes.join("; ")}`
+                      : `- Manual: ${manualOrders.length}`
+                    );
+                  }
+                  return (
+                    <td
+                      key={d}
+                      className="text-center font-semibold"
+                      style={{ ...bodyCellBorder, background: colBg(d, i), color: C.plum, fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {count > 0 ? (
+                        needsTooltip ? (
+                          <CellTooltip content={tooltipLines.join("\n")}>{count}</CellTooltip>
+                        ) : count
+                      ) : ""}
+                    </td>
+                  );
+                })}
+                <td className="px-2.5 text-right font-bold" style={{ ...totalCellStyle, color: C.plum }}>
+                  {adicPerDay.reduce((a, b) => a + b, 0) || ""}
+                </td>
+              </tr>
+
+              {/* Manual product rows */}
+              {manualProducts.map((row) => {
+                const rowTotal = Object.values(row.dailyEntries).reduce(
+                  (sum, entries) => sum + entries.reduce((s, e) => s + e.qty, 0), 0
+                );
                 return (
-                  <td
-                    key={d}
-                    className={`px-1 py-1 text-center ${total === 0 && isMarked ? "bg-gray-100 text-gray-400" : ""}`}
-                  >
-                    {total > 0 ? total : isMarked ? "Ø" : ""}
-                  </td>
+                  <tr key={row.productName}>
+                    <td
+                      className={extrasLabel}
+                      title={row.productName}
+                      style={{ ...nameCellStyle, color: C.plum }}
+                    >
+                      {row.productName}
+                    </td>
+                    {days.map((d, i) => {
+                      const entries = row.dailyEntries[String(d)] ?? [];
+                      const qty = entries.reduce((s, e) => s + e.qty, 0);
+                      const style: React.CSSProperties = {
+                        ...bodyCellBorder,
+                        background: colBg(d, i),
+                        color: C.plum,
+                        fontVariantNumeric: "tabular-nums",
+                        letterSpacing: "-0.03em",
+                      };
+                      if (qty === 0) return <td key={d} style={style}></td>;
+                      const tooltipLines = [`${row.productName}: ${qty} unidad${qty !== 1 ? "es" : ""}`];
+                      for (const e of entries) {
+                        tooltipLines.push(e.notes ? `— ${e.qty} × ${e.notes}` : `— ${e.qty} unidad${e.qty !== 1 ? "es" : ""}`);
+                      }
+                      return (
+                        <td key={d} className="text-center font-semibold" style={style}>
+                          <CellTooltip content={tooltipLines.join("\n")}>{qty}</CellTooltip>
+                        </td>
+                      );
+                    })}
+                    <td className="px-2.5 text-right font-bold" style={{ ...totalCellStyle, color: C.plum }}>
+                      {rowTotal || ""}
+                    </td>
+                  </tr>
                 );
               })}
-              <td className="px-2 py-1 text-center border-l">
-                {dayTotals.reduce((a, b) => a + b, 0) +
-                  adicPerDay.reduce((a, b) => a + b, 0) || ""}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+
+              {/* TOTALS row */}
+              <tr>
+                <td
+                  className="sticky left-0 bottom-0 z-30 h-10 px-3.5 font-bold rounded-bl-[19px]"
+                  style={{ background: C.dark, color: C.cream, borderRight: `1px solid ${C.darkBorder}` }}
+                >
+                  Total del día
+                </td>
+                {days.map((d, i) => {
+                  const total = dayTotals[i] + (adicPerDay[i] || 0);
+                  const isMarked = noOrderDays?.has(d) ?? false;
+                  return (
+                    <td
+                      key={d}
+                      className="sticky bottom-0 z-20 text-center text-[11px] font-bold"
+                      style={{
+                        background: selectedDay === d ? C.darkSelected : C.dark,
+                        color: total === 0 && isMarked ? C.faint : C.cream,
+                        fontVariantNumeric: "tabular-nums",
+                        letterSpacing: "-0.03em",
+                      }}
+                    >
+                      {total > 0 ? total : isMarked ? "Ø" : ""}
+                    </td>
+                  );
+                })}
+                <td
+                  className="sticky bottom-0 z-20 px-2.5 text-right font-bold rounded-br-[19px]"
+                  style={{ background: C.accent, color: "#FFFFFF", fontVariantNumeric: "tabular-nums" }}
+                >
+                  {grandTotal || ""}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Day detail panel */}
       {selectedDay !== null && (
-        <div className="rounded-lg border bg-blue-50/30 p-4 space-y-3">
-          <p className="text-sm font-semibold text-blue-900">
+        <div
+          className="rounded-[20px] p-5 space-y-3"
+          style={{ background: C.cardBg, border: `1px solid ${C.cardBorder}` }}
+        >
+          <p className="text-[15px] font-bold">
             {dayDetailOrders.length} pedido{dayDetailOrders.length !== 1 ? "s" : ""} el día {selectedDay}
           </p>
           {dayDetailOrders.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sin pedidos registrados para este día.</p>
+            <p className="text-sm" style={{ color: C.muted }}>Sin pedidos registrados para este día.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th className="text-left py-1.5 pr-4 font-medium">Nombre</th>
-                    <th className="text-left py-1.5 pr-4 font-medium">DNI</th>
-                    <th className="text-left py-1.5 pr-4 font-medium">Fuente</th>
-                    <th className="text-left py-1.5 font-medium">Notas</th>
-                    {isSuperAdmin && <th className="py-1.5 w-8" />}
+                  <tr style={{ borderBottom: `1px solid ${C.line}`, color: C.muted }}>
+                    <th className="text-left py-2 pr-4 text-xs font-semibold uppercase" style={{ letterSpacing: "0.04em" }}>Nombre</th>
+                    <th className="text-left py-2 pr-4 text-xs font-semibold uppercase" style={{ letterSpacing: "0.04em" }}>DNI</th>
+                    <th className="text-left py-2 pr-4 text-xs font-semibold uppercase" style={{ letterSpacing: "0.04em" }}>Fuente</th>
+                    <th className="text-left py-2 text-xs font-semibold uppercase" style={{ letterSpacing: "0.04em" }}>Notas</th>
+                    {isSuperAdmin && <th className="py-2 w-8" />}
                   </tr>
                 </thead>
                 <tbody>
                   {dayDetailOrders.map((o) => {
                     const dateStr = `${year}-${String(monthNum).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}`;
                     return (
-                      <tr key={o.id} className="border-b last:border-0 group/orderrow">
-                        <td className="py-1.5 pr-4 font-medium">{o.workerName}</td>
-                        <td className="py-1.5 pr-4 font-mono text-xs">{o.docNumber}</td>
-                        <td className="py-1.5 pr-4">
-                          <span className={`text-xs px-1.5 py-0.5 rounded ${
-                            o.source === "whatsapp"
-                              ? "bg-green-100 text-green-700"
-                              : "bg-amber-100 text-amber-700"
-                          }`}>
+                      <tr key={o.id} className="group/orderrow" style={{ borderBottom: `1px solid ${C.rowLine}` }}>
+                        <td className="py-2 pr-4 font-semibold">{o.workerName}</td>
+                        <td className="py-2 pr-4 text-xs" style={{ fontFamily: FONT.mono, color: C.mutedStrong }}>{o.docNumber}</td>
+                        <td className="py-2 pr-4">
+                          <span
+                            className="text-xs font-semibold px-2 py-0.5 rounded-md"
+                            style={o.source === "whatsapp"
+                              ? { background: C.okBg, color: C.ok }
+                              : { background: C.warnBg, color: C.warn }}
+                          >
                             {o.source === "whatsapp" ? "WhatsApp" : "Manual"}
                           </span>
+                          {isSpecial(o) && (
+                            <span
+                              className="ml-1.5 text-xs font-semibold px-2 py-0.5 rounded-md"
+                              style={{ color: C.special, boxShadow: `inset 0 0 0 1px ${C.special}` }}
+                            >
+                              Especial S/{Number(o.special_price).toFixed(2)}
+                            </span>
+                          )}
                         </td>
-                        <td className="py-1.5 text-muted-foreground">{o.notes ?? ""}</td>
+                        <td className="py-2" style={{ color: C.mutedStrong }}>{o.notes ?? ""}</td>
                         {isSuperAdmin && (
-                          <td className="py-1.5 pl-2">
+                          <td className="py-2 pl-2">
                             <button
                               onClick={() => onDeleteOrder?.(o.id, o.workerName, dateStr)}
                               title={`Eliminar pedido de ${o.workerName}`}
-                              className="opacity-0 group-hover/orderrow:opacity-100 transition-opacity text-red-400 hover:text-red-600"
+                              className="opacity-0 group-hover/orderrow:opacity-100 transition-opacity"
+                              style={{ color: C.accent }}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

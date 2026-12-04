@@ -183,7 +183,7 @@ export function InactiveWorkersPanel({ groups }: { groups: Group[] }) {
             <select
               value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
-              className="rounded-md border border-input px-2 py-1 text-sm bg-background"
+              className="rounded-[10px] border border-input px-2 py-1 text-sm bg-background"
             >
               <option value="">Todos los grupos</option>
               {groups.map((g) => (
@@ -194,7 +194,7 @@ export function InactiveWorkersPanel({ groups }: { groups: Group[] }) {
             <select
               value={months}
               onChange={(e) => setMonths(Number(e.target.value))}
-              className="rounded-md border border-input px-2 py-1 text-sm bg-background"
+              className="rounded-[10px] border border-input px-2 py-1 text-sm bg-background"
             >
               {RANGES.map((n) => (
                 <option key={n} value={n}>{n} meses</option>
@@ -324,7 +324,7 @@ export function InactiveWorkersPanel({ groups }: { groups: Group[] }) {
       {/* Deactivate confirmation (reversible: no typed confirmation) */}
       {dialog === "deactivate" && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2">
               <UserX className="h-4 w-4" /> Desactivar trabajadores
             </h2>
@@ -350,7 +350,7 @@ export function InactiveWorkersPanel({ groups }: { groups: Group[] }) {
       {/* Delete confirmation */}
       {dialog === "delete" && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-md p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-md p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-700">
               <Trash2 className="h-4 w-4" /> Eliminar trabajadores
             </h2>
@@ -396,7 +396,7 @@ export function InactiveWorkersPanel({ groups }: { groups: Group[] }) {
                 <input
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
-                  className="w-full rounded-md border border-input px-3 py-2 text-sm"
+                  className="w-full rounded-[10px] border border-input px-3 py-2 text-sm"
                   placeholder="BORRAR"
                   autoFocus
                 />

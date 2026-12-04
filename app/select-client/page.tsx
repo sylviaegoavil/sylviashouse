@@ -59,7 +59,7 @@ export default function SelectClientPage() {
       <div className="text-center mb-10">
         <Building2 className="h-10 w-10 text-amber-700 mx-auto mb-3" />
         <h1 className="text-3xl font-bold tracking-tight">¿Qué cliente deseas gestionar?</h1>
-        <p className="text-muted-foreground mt-2 text-sm">Selecciona un cliente para continuar</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Selecciona un cliente para continuar</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

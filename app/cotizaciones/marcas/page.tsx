@@ -160,10 +160,10 @@ export default function MarcasPage() {
   if (loading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[880px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Marcas</h1>
-        <p className="text-muted-foreground mt-1">Gestiona las marcas para el catálogo de cotizaciones.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Gestiona las marcas para el catálogo de cotizaciones.</p>
       </div>
 
       {/* New brand form */}
@@ -179,7 +179,7 @@ export default function MarcasPage() {
                   onChange={(e) => setNewName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addBrand()}
                   placeholder="Ej. TORTAS SYLVIA"
-                  className="rounded-md border border-input px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm"
                 />
               </div>
               {newLogoUrl ? (
@@ -190,7 +190,7 @@ export default function MarcasPage() {
                   </button>
                 </div>
               ) : (
-                <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-md border border-input px-3 py-2 text-sm hover:bg-muted transition-colors whitespace-nowrap">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-[10px] border border-input px-3 py-2 text-sm hover:bg-muted transition-colors whitespace-nowrap">
                   <Upload className="h-4 w-4" />
                   {addingLogo ? "Subiendo..." : "Logo"}
                   <input type="file" accept=".png,.jpg,.jpeg,.svg,.webp" className="hidden"
@@ -296,7 +296,7 @@ export default function MarcasPage() {
       {/* Permanent delete confirm modal */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-700">
               <Trash2 className="h-4 w-4" /> Eliminar marca
             </h2>

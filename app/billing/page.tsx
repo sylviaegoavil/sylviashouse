@@ -171,21 +171,21 @@ export default function BillingPage() {
   const grandIgv = Object.values(billing).reduce((s, b) => s + b.igv, 0);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Facturación</h1>
-        <p className="text-muted-foreground">Totales a facturar por los 3 Excel con desglose por concepto.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Totales a facturar por los 3 Excel con desglose por concepto.</p>
       </div>
 
       {/* Period selector */}
       <Card className="mb-6">
         <CardContent className="pt-4 pb-4 flex gap-4 flex-wrap">
           <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
-            className="rounded border border-input px-3 py-2 text-sm">
+            className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm">
             {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded border border-input px-3 py-2 text-sm">
+            className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm">
             {Array.from({ length: 10 }, (_, i) => 2026 + i).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </CardContent>

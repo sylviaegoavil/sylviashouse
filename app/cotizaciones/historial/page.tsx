@@ -258,10 +258,10 @@ export default function HistorialPage() {
   if (authLoading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-5">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-5">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Historial de cotizaciones</h1>
-        <p className="text-muted-foreground mt-1">Todas las cotizaciones emitidas.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Todas las cotizaciones emitidas.</p>
       </div>
 
       {/* Filters */}
@@ -274,23 +274,23 @@ export default function HistorialPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por Nro., cliente, atención o referencia..."
-                className="w-full rounded-md border border-input pl-9 pr-3 py-2 text-sm"
+                className="w-full rounded-[10px] border border-input pl-9 pr-3 py-2 text-sm"
               />
             </div>
             <div className="flex flex-col gap-0.5">
               <label className="text-xs text-muted-foreground">Desde</label>
               <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-0.5">
               <label className="text-xs text-muted-foreground">Hasta</label>
               <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-0.5">
               <label className="text-xs text-muted-foreground">Forma de pago</label>
               <select value={filterPayment} onChange={(e) => setFilterPayment(e.target.value)}
-                className="rounded-md border border-input px-3 py-2 text-sm">
+                className="rounded-[10px] border border-input px-3 py-2 text-sm">
                 <option value="">Todas</option>
                 {PAYMENT_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
@@ -427,7 +427,7 @@ export default function HistorialPage() {
       {/* Detail modal */}
       {detailId && (
         <div className="fixed inset-0 bg-black/60 flex items-start justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-3xl mt-8 mb-8">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-3xl mt-8 mb-8">
             <div className="flex items-center justify-between px-6 py-4 border-b">
               <h2 className="font-semibold text-base">Detalle de cotización</h2>
               <Button size="sm" variant="ghost" onClick={() => { setDetailId(null); setDetailData(null); }}>
@@ -536,7 +536,7 @@ export default function HistorialPage() {
       {/* Delete confirm modal */}
       {deleteId && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-700">
               <Trash2 className="h-4 w-4" /> Eliminar cotización
             </h2>

@@ -10,6 +10,8 @@ interface FileUploaderProps {
   label?: string;
   selectedFile?: File | null;
   onClear?: () => void;
+  /** Secondary line under the label (defaults to the accepted format). */
+  hint?: string;
 }
 
 export function FileUploader({
@@ -18,6 +20,7 @@ export function FileUploader({
   label,
   selectedFile,
   onClear,
+  hint,
 }: FileUploaderProps) {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,13 +71,19 @@ export function FileUploader({
     [onFileSelect]
   );
 
+  const tile = (
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#FCE9DF] text-[#C24E33]">
+      {selectedFile ? <FileText className="h-6 w-6" /> : <Upload className="h-6 w-6" />}
+    </span>
+  );
+
   if (selectedFile) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 p-4">
-        <FileText className="h-8 w-8 text-primary" />
-        <div className="flex-1 min-w-0">
-          <p className="font-medium truncate">{selectedFile.name}</p>
-          <p className="text-sm text-muted-foreground">
+      <div className="flex items-center gap-4 rounded-2xl border-[1.5px] border-dashed border-[#D9583C] bg-[#FDF1EA] p-[22px]">
+        {tile}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="truncate text-[15px] font-semibold text-[#34201A]">{selectedFile.name}</p>
+          <p className="text-[13px] text-[#6E5A50]">
             {(selectedFile.size / 1024).toFixed(1)} KB
           </p>
         </div>
@@ -84,8 +93,10 @@ export function FileUploader({
             size="sm"
             onClick={onClear}
             aria-label="Quitar archivo"
+            className="text-[#B4472F] hover:bg-[#FCE9DF] hover:text-[#A9412A]"
           >
             <X className="h-4 w-4" />
+            Quitar
           </Button>
         )}
       </div>
@@ -98,15 +109,11 @@ export function FileUploader({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={() => inputRef.current?.click()}
-      className={`
-        cursor-pointer rounded-lg border-2 border-dashed p-8
-        text-center transition-colors
-        ${
-          isDragging
-            ? "border-primary bg-primary/5"
-            : "border-border hover:border-primary/50 hover:bg-muted/30"
-        }
-      `}
+      className={`flex cursor-pointer items-center gap-4 rounded-2xl border-[1.5px] border-dashed p-[22px] text-left transition-colors ${
+        isDragging
+          ? "border-[#D9583C] bg-[#FDF1EA]"
+          : "border-[#DCCABE] bg-white hover:border-[#D9583C] hover:bg-[#FFF8F3]"
+      }`}
     >
       <input
         ref={inputRef}
@@ -115,13 +122,15 @@ export function FileUploader({
         onChange={handleInputChange}
         className="hidden"
       />
-      <Upload className="mx-auto h-10 w-10 text-muted-foreground mb-3" />
-      <p className="font-medium">
-        {label || "Arrastra un archivo aqui o haz clic para seleccionar"}
-      </p>
-      <p className="text-sm text-muted-foreground mt-1">
-        Formato aceptado: {accept}
-      </p>
+      {tile}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-[15px] font-semibold text-[#34201A]">
+          {label || "Arrastra un archivo aqui o haz clic para seleccionar"}
+        </p>
+        <p className="text-[13px] text-[#6E5A50]">
+          {hint || `Formato aceptado: ${accept}`}
+        </p>
+      </div>
     </div>
   );
 }

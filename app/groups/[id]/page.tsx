@@ -1,35 +1,46 @@
 "use client";
 
+import { shiftMonth, previousMonth } from "@/lib/utils";
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AttendanceGrid } from "@/components/AttendanceGrid";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import type { Group, Worker, Order } from "@/lib/types";
 import type { ManualProductRow } from "@/components/AttendanceGrid";
 import { useAuth } from "@/components/AuthProvider";
+import { C, FONT, groupColor } from "@/lib/design-tokens";
 
 const MONTHS_ES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
+const YEARS = Array.from({ length: 12 }, (_, i) => 2024 + i); // 2024–2035 (same range as MonthSelector)
+
 export default function GroupDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const groupId = params.id as string;
   const { profile } = useAuth();
   const isSuperAdmin = profile?.role === "super_admin";
 
   const [group, setGroup] = useState<Group | null>(null);
+  const [allGroups, setAllGroups] = useState<Group[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [manualProducts, setManualProducts] = useState<ManualProductRow[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Default to current month
-  const now = new Date();
-  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const [month, setMonth] = useState(defaultMonth);
+  // Default to the PREVIOUS month (Jan → Dec of the previous year via shiftMonth);
+  // the group tabs carry the month over via ?month=YYYY-MM
+  const [month, setMonth] = useState(() => {
+    if (typeof window !== "undefined") {
+      const q = new URLSearchParams(window.location.search).get("month");
+      if (q && /^\d{4}-\d{2}$/.test(q)) return q;
+    }
+    return previousMonth();
+  });
 
   // Delete month modal state
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -71,6 +82,7 @@ export default function GroupDetailPage() {
 
       const groupsData = await groupsRes.json();
       if (Array.isArray(groupsData)) {
+        setAllGroups(groupsData);
         const found = groupsData.find((g: Group) => g.id === groupId);
         if (found) setGroup(found);
       }
@@ -284,66 +296,149 @@ export default function GroupDetailPage() {
     );
   }
 
+  const [curYear, curMonthNum] = month.split("-").map(Number);
+  const controlStyle: React.CSSProperties = { border: `1px solid ${C.controlBorder}`, background: C.cardBg };
+  const selectStyle: React.CSSProperties = { color: C.ink, background: "transparent" };
+
+  // Group tabs, clustered by Excel file (APT / PATIO / PRODUCCIÓN …), in API order
+  const excelClusters = allGroups.reduce<Array<{ excel: string; groups: Group[] }>>((acc, g) => {
+    const cluster = acc.find((c) => c.excel === g.excel_group);
+    if (cluster) cluster.groups.push(g);
+    else acc.push({ excel: g.excel_group, groups: [g] });
+    return acc;
+  }, []);
+
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{group.name}</h1>
-        <p className="text-muted-foreground mt-1">
-          Excel: {group.excel_group} / Pestana: {group.excel_tab}
-        </p>
+    <div className="min-h-full" style={{ background: C.pageBg, color: C.ink, fontFamily: FONT.sans }}>
+    <div className="px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 flex flex-col gap-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <div className="text-[13px]" style={{ color: C.muted }}>
+            Excel {group.excel_group} · Pestaña {group.excel_tab}
+          </div>
+          <h1
+            className="mt-1 text-[34px] sm:text-[46px] leading-[1.1]"
+            style={{ fontFamily: FONT.serif, fontWeight: 400 }}
+          >
+            {group.name}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Month pill: ‹ Mes Año › */}
+          <div className="flex h-10 items-center rounded-xl" style={controlStyle}>
+            <button
+              onClick={() => setMonth((m) => shiftMonth(m, -1))}
+              title="Mes anterior"
+              className="flex h-[38px] w-[38px] items-center justify-center"
+              style={{ color: C.mutedStrong }}
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <select
+              value={curMonthNum}
+              onChange={(e) => setMonth(`${curYear}-${String(Number(e.target.value)).padStart(2, "0")}`)}
+              className="text-sm font-semibold outline-none cursor-pointer appearance-none text-right"
+              style={selectStyle}
+              aria-label="Mes"
+            >
+              {MONTHS_ES.slice(1).map((name, i) => (
+                <option key={i + 1} value={i + 1}>{name}</option>
+              ))}
+            </select>
+            <select
+              value={curYear}
+              onChange={(e) => setMonth(`${e.target.value}-${String(curMonthNum).padStart(2, "0")}`)}
+              className="ml-1.5 text-sm font-semibold outline-none cursor-pointer appearance-none"
+              style={selectStyle}
+              aria-label="Año"
+            >
+              {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <button
+              onClick={() => setMonth((m) => shiftMonth(m, 1))}
+              title="Mes siguiente"
+              className="flex h-[38px] w-[38px] items-center justify-center"
+              style={{ color: C.mutedStrong }}
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+          <button
+            title="Actualizar datos"
+            onClick={async () => {
+              setRefreshing(true);
+              await loadOrders();
+              setRefreshing(false);
+            }}
+            disabled={refreshing}
+            className="flex h-10 w-10 items-center justify-center rounded-xl disabled:opacity-60"
+            style={{ ...controlStyle, color: C.mutedStrong }}
+          >
+            <RefreshCw className={`h-[18px] w-[18px] ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+          {isSuperAdmin && (
+            <button
+              onClick={openDeleteModal}
+              className="flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold hover:bg-[#FCE9DF]"
+              style={{ ...controlStyle, color: C.orderFg }}
+            >
+              <Trash2 className="h-4 w-4" />
+              Borrar mes
+            </button>
+          )}
+        </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Grilla de Pedidos</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AttendanceGrid
-            group={group}
-            workers={workers}
-            orders={orders}
-            adicionales={{}}
-            manualProducts={manualProducts}
-            month={month}
-            onMonthChange={setMonth}
-            noOrderDays={noOrderDays}
-            canMarkNoOrder={canMarkNoOrder}
-            onToggleNoOrderDay={handleToggleNoOrderDay}
-            isSuperAdmin={isSuperAdmin}
-            onDeleteDay={(day, count, dateStr) => setDeleteDayTarget({ day, count, dateStr })}
-            onDeleteOrder={(id, workerName, dateStr) => setDeleteOrderTarget({ id, workerName, dateStr })}
-            extraHeaderActions={
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 w-8 p-0"
-                  title="Actualizar datos"
-                  onClick={async () => {
-                    setRefreshing(true);
-                    await loadOrders();
-                    setRefreshing(false);
-                  }}
-                  disabled={refreshing}
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-                </Button>
-                {isSuperAdmin && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-red-600 border-red-200 hover:bg-red-50 h-8"
-                    onClick={openDeleteModal}
+      {/* Group tabs */}
+      {excelClusters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-5">
+          {excelClusters.map((cluster) => (
+            <div key={cluster.excel} className="flex flex-wrap items-center gap-1.5">
+              <span
+                className="mr-0.5 text-[11px] font-bold uppercase"
+                style={{ color: C.faint, letterSpacing: "0.08em" }}
+              >
+                {cluster.excel}
+              </span>
+              {cluster.groups.map((g) => {
+                const active = g.id === group.id;
+                return (
+                  <button
+                    key={g.id}
+                    onClick={() => { if (!active) router.push(`/groups/${g.id}?month=${month}`); }}
+                    className="flex h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] font-semibold"
+                    style={{
+                      border: `1px solid ${active ? C.ink : C.inputBorder}`,
+                      background: active ? C.ink : C.cardBg,
+                      color: active ? C.cream : C.inkSoft,
+                      cursor: active ? "default" : "pointer",
+                    }}
                   >
-                    <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-                    Borrar mes
-                  </Button>
-                )}
-              </div>
-            }
-          />
-        </CardContent>
-      </Card>
+                    <span className="h-2 w-2 rounded-[2px]" style={{ background: groupColor(g.name) }} />
+                    {g.name}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <AttendanceGrid
+        group={group}
+        workers={workers}
+        orders={orders}
+        adicionales={{}}
+        manualProducts={manualProducts}
+        month={month}
+        noOrderDays={noOrderDays}
+        canMarkNoOrder={canMarkNoOrder}
+        onToggleNoOrderDay={handleToggleNoOrderDay}
+        isSuperAdmin={isSuperAdmin}
+        onDeleteDay={(day, count, dateStr) => setDeleteDayTarget({ day, count, dateStr })}
+        onDeleteOrder={(id, workerName, dateStr) => setDeleteOrderTarget({ id, workerName, dateStr })}
+      />
 
       {/* Delete confirmation modal */}
       {showDeleteModal && (() => {
@@ -424,7 +519,7 @@ export default function GroupDetailPage() {
                   <input
                     value={deleteConfirmText}
                     onChange={(e) => setDeleteConfirmText(e.target.value)}
-                    className="w-full rounded-md border border-input px-3 py-2 text-sm"
+                    className="w-full rounded-[10px] border border-input px-3 py-2 text-sm"
                     placeholder="BORRAR"
                     autoFocus
                   />
@@ -547,6 +642,7 @@ export default function GroupDetailPage() {
           </div>
         );
       })()}
+    </div>
     </div>
   );
 }

@@ -270,18 +270,18 @@ export default function ProductosCotizacionesPage() {
   if (loading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Catálogo de productos</h1>
-          <p className="text-muted-foreground mt-1">Productos disponibles para cotizaciones.</p>
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">Productos disponibles para cotizaciones.</p>
         </div>
         {isAdmin && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={downloadTemplate}>
               <FileDown className="h-4 w-4 mr-1.5" /> Plantilla
             </Button>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-md border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer rounded-[10px] border border-input px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors">
               <Upload className="h-4 w-4" />
               {importingXlsx ? "Importando..." : "Importar Excel"}
               <input ref={xlsxRef} type="file" accept=".xlsx" className="hidden"
@@ -315,7 +315,7 @@ export default function ProductosCotizacionesPage() {
               <label className="text-xs font-medium">Descripción *</label>
               <input value={form.description} onChange={(e) => setField("description", e.target.value)}
                 placeholder="TORTA GRANDE 30 PORCIONES" autoFocus
-                className="rounded border border-input px-2 py-1.5 text-sm" />
+                className="rounded-[10px] border border-input px-2 py-1.5 text-sm" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
@@ -323,12 +323,12 @@ export default function ProductosCotizacionesPage() {
                 <input type="number" min="0" step="0.01" value={form.unit_price}
                   onChange={(e) => setField("unit_price", e.target.value)}
                   placeholder="0.00"
-                  className="rounded border border-input px-2 py-1.5 text-sm" />
+                  className="rounded-[10px] border border-input px-2 py-1.5 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium">Moneda</label>
                 <select value={form.currency} onChange={(e) => setField("currency", e.target.value)}
-                  className="rounded border border-input px-2 py-1.5 text-sm">
+                  className="rounded-[10px] border border-input px-2 py-1.5 text-sm">
                   <option value="PEN">PEN</option>
                   <option value="USD">USD</option>
                 </select>
@@ -354,7 +354,7 @@ export default function ProductosCotizacionesPage() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Buscar por código o descripción..."
-        className="w-full rounded-md border border-input px-3 py-2 text-sm max-w-sm"
+        className="w-full rounded-[10px] border border-input px-3 py-2 text-sm max-w-sm"
       />
 
       {/* Products table */}
@@ -391,17 +391,17 @@ export default function ProductosCotizacionesPage() {
                         <td className="py-1.5 pr-1">
                           <input value={editForm.description}
                             onChange={(e) => setEditField("description", e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm w-full min-w-[200px]" />
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-full min-w-[200px]" />
                         </td>
                         <td className="py-1.5 pr-1">
                           <input type="number" min="0" step="0.01" value={editForm.unit_price}
                             onChange={(e) => setEditField("unit_price", e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm w-full text-right" />
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm w-full text-right" />
                         </td>
                         <td className="py-1.5 pr-1 text-center">
                           <select value={editForm.currency}
                             onChange={(e) => setEditField("currency", e.target.value)}
-                            className="rounded border border-input px-1 py-1 text-xs">
+                            className="rounded-[10px] border border-input px-1 py-1 text-xs">
                             <option value="PEN">PEN</option>
                             <option value="USD">USD</option>
                           </select>
@@ -483,7 +483,7 @@ export default function ProductosCotizacionesPage() {
       {/* Delete confirm modal */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-700">
               <Trash2 className="h-4 w-4" /> Eliminar producto
             </h2>

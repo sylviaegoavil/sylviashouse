@@ -67,10 +67,10 @@ export default function RequestsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Solicitudes de personal</h1>
-        <p className="text-muted-foreground">
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">
           {isAdmin ? "Gestiona las solicitudes de alta y baja de trabajadores." : "Historial de solicitudes."}
         </p>
       </div>
@@ -140,7 +140,7 @@ export default function RequestsPage() {
                             placeholder="Motivo (opcional)"
                             value={reviewReason}
                             onChange={(e) => setReviewReason(e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-xs w-40"
+                            className="rounded-[10px] border border-input px-2 py-1 text-xs w-40"
                           />
                           <Button size="sm" onClick={() => review(r.id, "approved")}
                             className="bg-green-600 hover:bg-green-700 text-white h-7 px-2">

@@ -51,10 +51,10 @@ export default function ProfilePage() {
   if (!profile) return null;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight mb-1">Mi perfil</h1>
-        <p className="text-muted-foreground">Información de tu cuenta.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Información de tu cuenta.</p>
       </div>
 
       {/* Profile info */}
@@ -102,17 +102,17 @@ export default function ProfilePage() {
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Contraseña actual</label>
               <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
-                required className="rounded-md border border-input px-3 py-2 text-sm" />
+                required className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Nueva contraseña</label>
               <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                required minLength={6} className="rounded-md border border-input px-3 py-2 text-sm" />
+                required minLength={6} className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Confirmar nueva contraseña</label>
               <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                required className="rounded-md border border-input px-3 py-2 text-sm" />
+                required className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <Button type="submit" disabled={changingPassword} className="bg-amber-700 hover:bg-amber-800 text-white">
               <Save className="h-4 w-4 mr-2" />

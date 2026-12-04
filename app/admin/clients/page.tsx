@@ -80,11 +80,11 @@ export default function ClientsAdminPage() {
   if (profile?.role !== "super_admin") return null;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-[880px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight mb-1">Clientes</h1>
-          <p className="text-muted-foreground">Empresas cliente del sistema.</p>
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">Empresas cliente del sistema.</p>
         </div>
         <Button onClick={() => setShowAdd(!showAdd)} className="bg-amber-700 hover:bg-amber-800 text-white">
           <Plus className="h-4 w-4 mr-2" /> Nuevo cliente
@@ -99,12 +99,12 @@ export default function ClientsAdminPage() {
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium">Nombre *</label>
                 <input value={newName} onChange={(e) => setNewName(e.target.value)}
-                  placeholder="EMPRESA ABC" className="rounded border border-input px-3 py-2 text-sm" />
+                  placeholder="EMPRESA ABC" className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium">RUC (opcional)</label>
                 <input value={newRuc} onChange={(e) => setNewRuc(e.target.value)}
-                  placeholder="20XXXXXXXXX" className="rounded border border-input px-3 py-2 text-sm" />
+                  placeholder="20XXXXXXXXX" className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm" />
               </div>
             </div>
             <div className="flex gap-2">

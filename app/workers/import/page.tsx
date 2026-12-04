@@ -126,12 +126,12 @@ export default function ImportWorkersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">
           Importar trabajadores desde Excel
         </h1>
-        <p className="text-muted-foreground mt-1">
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">
           Sube un archivo Excel con los trabajadores. Columna B = DNI, Columna C
           = Nombre completo.
         </p>

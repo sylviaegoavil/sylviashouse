@@ -265,11 +265,11 @@ export default function WorkersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Trabajadores</h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">
             Gestiona los trabajadores de cada grupo
           </p>
         </div>
@@ -288,30 +288,29 @@ export default function WorkersPage() {
       </div>
 
       {/* View toggle */}
-      <div className="flex gap-2">
-        <Button
-          size="sm"
-          variant={view === "list" ? "default" : "outline"}
-          onClick={() => setView("list")}
-        >
-          Lista
-        </Button>
-        <Button
-          size="sm"
-          variant={view === "inactive" ? "default" : "outline"}
-          onClick={() => setView("inactive")}
-        >
-          Sin actividad
-        </Button>
+      <div className="flex gap-1 border-b border-[#EADDD1]">
+        {([["list", "Lista"], ["inactive", "Sin actividad"]] as const).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setView(key)}
+            className="-mb-px h-11 border-b-2 px-3.5 text-sm font-semibold transition-colors"
+            style={{
+              borderColor: view === key ? "#C24E33" : "transparent",
+              color: view === key ? "#34201A" : "#8A7366",
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {view === "inactive" && <InactiveWorkersPanel groups={groups} />}
 
       {/* Filters */}
       {view === "list" && (<>
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex gap-4">
+      <Card className="py-3.5">
+        <CardContent>
+          <div className="flex flex-wrap gap-3">
             <div className="w-[250px]">
               <GroupSelector
                 groups={groups}
@@ -335,7 +334,7 @@ export default function WorkersPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
-              className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm"
+              className="h-9 rounded-[10px] border border-input bg-white px-3 text-sm"
               aria-label="Estado"
             >
               <option value="all">Todos</option>
@@ -384,17 +383,17 @@ export default function WorkersPage() {
                     key={w.id}
                     className={!w.is_active ? "opacity-50" : ""}
                   >
-                    <TableCell className="font-mono">{w.doc_number}</TableCell>
-                    <TableCell className="font-medium">{w.full_name}</TableCell>
+                    <TableCell className="font-mono text-xs text-[#6E5A50]">{w.doc_number}</TableCell>
+                    <TableCell className="font-semibold">{w.full_name}</TableCell>
                     <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                       {groups.find((g) => g.id === w.group_id)?.name ?? "—"}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{w.doc_type}</Badge>
+                      <Badge variant="outline">{w.doc_type}</Badge>
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={w.is_active ? "default" : "destructive"}
+                        className={w.is_active ? "bg-[#E7F0E1] text-[#3F6536]" : "bg-[#FCE9DF] text-[#A9412A]"}
                       >
                         {w.is_active ? "Activo" : "Inactivo"}
                       </Badge>
@@ -452,7 +451,7 @@ export default function WorkersPage() {
       {/* Delete confirmation modal */}
       {deleteModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             {deleteModal.orderCount !== undefined ? (
               <>
                 <h2 className="font-semibold text-base">No se puede eliminar</h2>
@@ -479,7 +478,7 @@ export default function WorkersPage() {
                     Cancelar
                   </Button>
                   <Button
-                    className="bg-red-600 hover:bg-red-700 text-white"
+                    className="bg-[#B4472F] hover:bg-[#8E3420] text-white"
                     onClick={handleDeleteConfirm}
                     disabled={deleting}
                   >
@@ -559,7 +558,7 @@ export default function WorkersPage() {
                       doc_type: e.target.value as "DNI" | "CE",
                     })
                   }
-                  className="mt-1 w-full h-9 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
+                  className="mt-1 w-full h-9 rounded-[10px] border border-input bg-white px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/30"
                 >
                   <option value="DNI">DNI</option>
                   <option value="CE">CE</option>

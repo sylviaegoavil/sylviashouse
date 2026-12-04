@@ -162,10 +162,10 @@ export default function PersonalPage() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Personal</h1>
-        <p className="text-muted-foreground">Solicita altas y bajas de trabajadores.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Solicita altas y bajas de trabajadores.</p>
       </div>
 
       {/* Alta section */}
@@ -192,7 +192,7 @@ export default function PersonalPage() {
               <select
                 value={altaGroup}
                 onChange={(e) => setAltaGroup(e.target.value)}
-                className="rounded-md border border-input px-3 py-2 text-sm"
+                className="rounded-[10px] border border-input px-3 py-2 text-sm"
               >
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
@@ -203,7 +203,7 @@ export default function PersonalPage() {
                 <input
                   value={altaFirstName}
                   onChange={(e) => setAltaFirstName(e.target.value)}
-                  className="rounded-md border border-input px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm"
                   placeholder="JUAN"
                 />
               </div>
@@ -212,7 +212,7 @@ export default function PersonalPage() {
                 <input
                   value={altaLastName}
                   onChange={(e) => setAltaLastName(e.target.value)}
-                  className="rounded-md border border-input px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm"
                   placeholder="PÉREZ"
                 />
               </div>
@@ -221,7 +221,7 @@ export default function PersonalPage() {
                 <input
                   value={altaDoc}
                   onChange={(e) => setAltaDoc(e.target.value)}
-                  className="rounded-md border border-input px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm"
                   placeholder="12345678"
                 />
               </div>
@@ -256,7 +256,7 @@ export default function PersonalPage() {
           <select
             value={filterGroup}
             onChange={(e) => setFilterGroup(e.target.value)}
-            className="rounded-md border border-input px-3 py-2 text-sm min-w-[180px]"
+            className="rounded-[10px] border border-input px-3 py-2 text-sm min-w-[180px]"
           >
             <option value="">Todos los grupos</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
@@ -265,7 +265,7 @@ export default function PersonalPage() {
             value={filterSearch}
             onChange={(e) => setFilterSearch(e.target.value)}
             placeholder="Buscar por nombre o DNI..."
-            className="rounded-md border border-input px-3 py-2 text-sm flex-1 min-w-[200px]"
+            className="rounded-[10px] border border-input px-3 py-2 text-sm flex-1 min-w-[200px]"
           />
         </div>
 

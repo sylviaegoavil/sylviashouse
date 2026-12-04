@@ -3,84 +3,141 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
 import {
-  Upload, Users, LayoutGrid, BarChart2, Package,
-  DollarSign, FileSpreadsheet, ClipboardList, History,
-  ChevronDown, Menu, X, LogOut, User, Building2, Settings, UserCog, RefreshCcw, FileText,
+  Upload, Users, LayoutGrid, BarChart2, Package, Home, AlertTriangle, ArrowLeftRight,
+  DollarSign, FileSpreadsheet, ClipboardList, History, FilePlus2, BookOpen, Tag, BadgeCheck,
+  Store, Menu, X, LogOut, User, Building2, UserCog, RefreshCcw, ChevronsUpDown, Receipt, UserCheck,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import { C, FONT } from "@/lib/design-tokens";
 
 type Role = "readonly" | "client_admin" | "super_admin";
 const ROLE_RANK: Record<Role, number> = { readonly: 0, client_admin: 1, super_admin: 2 };
-function hasAccess(userRole: Role, minRole: string): boolean {
-  return ROLE_RANK[userRole] >= ROLE_RANK[minRole as Role];
+function hasAccess(userRole: Role, minRole: Role): boolean {
+  return ROLE_RANK[userRole] >= ROLE_RANK[minRole];
 }
 
-// ─── Nav item lists ───────────────────────────────────────────────────────────
+// ─── Navigation model ─────────────────────────────────────────────────────────
+// Same routes and role rules as the previous top navbar, regrouped into the
+// redesign's sidebar sections. `minRole` = minimum role to see the item;
+// `onlyReadonly` = items that only the readonly navbar showed.
 
-const ADMIN_NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: BarChart2 },
-  { href: "/upload", label: "Subir TXT", icon: Upload, minRole: "client_admin" },
-  { href: "/workers", label: "Trabajadores", icon: Users, minRole: "client_admin" },
-  { href: "/groups", label: "Pedidos", icon: LayoutGrid },
-] as const;
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ElementType;
+  minRole?: Role;
+  adminOnly?: boolean;     // shown to client_admin / super_admin only
+  onlyReadonly?: boolean;  // shown to readonly only
+  badge?: "requests";
+}
 
-const REPORTS_ITEMS = [
-  { href: "/reports", label: "Exportar Excel" },
-  { href: "/reports/errors", label: "Errores" },
-  { href: "/reports/compare", label: "Comparador" },
+interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+const SECTIONS: NavSection[] = [
+  {
+    title: "Operación",
+    items: [
+      { href: "/", label: "Inicio", icon: Home },
+      { href: "/dashboard", label: "Dashboard", icon: BarChart2 },
+      { href: "/workers", label: "Trabajadores", icon: Users, minRole: "client_admin" },
+      { href: "/groups", label: "Grilla de pedidos", icon: LayoutGrid },
+      { href: "/upload", label: "Subir TXT", icon: Upload, minRole: "client_admin" },
+      { href: "/personal", label: "Personal", icon: UserCog, onlyReadonly: true },
+    ],
+  },
+  {
+    title: "Reportes",
+    items: [
+      { href: "/reports", label: "Reportes Excel", icon: FileSpreadsheet },
+      { href: "/reports/errors", label: "Errores", icon: AlertTriangle, adminOnly: true },
+      { href: "/reports/compare", label: "Comparador", icon: ArrowLeftRight, adminOnly: true },
+    ],
+  },
+  {
+    title: "Cotizaciones",
+    items: [
+      { href: "/cotizaciones", label: "Nueva cotización", icon: FilePlus2, minRole: "client_admin" },
+      { href: "/cotizaciones/historial", label: "Historial", icon: History, minRole: "client_admin" },
+      { href: "/cotizaciones/clientes", label: "Clientes", icon: Store, minRole: "client_admin" },
+      { href: "/cotizaciones/productos", label: "Catálogo", icon: BookOpen, minRole: "client_admin" },
+      { href: "/cotizaciones/marcas", label: "Marcas", icon: Tag, minRole: "client_admin" },
+      { href: "/cotizaciones/configuracion", label: "Emisor", icon: BadgeCheck, minRole: "super_admin" },
+    ],
+  },
+  {
+    title: "Admin",
+    items: [
+      { href: "/billing", label: "Facturación", icon: Receipt, minRole: "client_admin" },
+      { href: "/settings/prices", label: "Precios por mes", icon: DollarSign, minRole: "client_admin" },
+      { href: "/products", label: "Productos manuales", icon: Package, minRole: "client_admin" },
+      { href: "/orders/manual", label: "Pedidos manuales", icon: ClipboardList, minRole: "client_admin" },
+      { href: "/requests", label: "Solicitudes", icon: UserCheck, minRole: "client_admin", badge: "requests" },
+      { href: "/audit", label: "Historial de cambios", icon: History, minRole: "super_admin" },
+    ],
+  },
+  {
+    title: "Sistema",
+    items: [
+      { href: "/admin/clients", label: "Clientes del sistema", icon: Building2, minRole: "super_admin" },
+      { href: "/admin/users", label: "Usuarios", icon: Users, minRole: "super_admin" },
+    ],
+  },
 ];
 
-const QUOTES_DROPDOWN = [
-  { href: "/cotizaciones",               label: "Generar cotización", minRole: "client_admin" },
-  { href: "/cotizaciones/historial",     label: "Historial",          minRole: "client_admin" },
-  { href: "/cotizaciones/clientes",      label: "Clientes",           minRole: "client_admin" },
-  { href: "/cotizaciones/productos",     label: "Productos",          minRole: "client_admin" },
-  { href: "/cotizaciones/marcas",        label: "Marcas",             minRole: "client_admin" },
-  { href: "/cotizaciones/configuracion", label: "Configuración",      minRole: "super_admin"  },
-] as const;
+const ALL_HREFS = SECTIONS.flatMap((s) => s.items.map((i) => i.href));
 
-const ADMIN_DROPDOWN = [
-  { href: "/products", label: "Productos", icon: Package, minRole: "client_admin" },
-  { href: "/orders/manual", label: "Pedidos manuales", icon: ClipboardList, minRole: "client_admin" },
-  { href: "/requests", label: "Solicitudes", icon: Users, minRole: "client_admin" },
-  { href: "/billing", label: "Facturación", icon: DollarSign, minRole: "client_admin" },
-  { href: "/settings/prices", label: "Precios", icon: DollarSign, minRole: "client_admin" },
-  { href: "/audit", label: "Historial", icon: History, minRole: "super_admin" },
-] as const;
+function isVisible(item: NavItem, role: Role): boolean {
+  const isAdmin = role !== "readonly";
+  if (item.onlyReadonly) return !isAdmin;
+  if (item.adminOnly) return isAdmin;
+  return item.minRole ? hasAccess(role, item.minRole) : true;
+}
 
-const SUPER_ADMIN_ITEMS = [
-  { href: "/admin/clients", label: "Clientes", icon: Building2 },
-  { href: "/admin/users", label: "Usuarios", icon: Users },
-];
+/** Active = exact match, or the longest nav href that prefixes the path. */
+function isActive(href: string, pathname: string): boolean {
+  if (pathname === href) return true;
+  if (href === "/") return false;
+  if (!pathname.startsWith(href + "/")) return false;
+  // Don't mark "/reports" active on "/reports/errors" when that has its own entry
+  return !ALL_HREFS.some((h) => h !== href && h.startsWith(href + "/") && (pathname === h || pathname.startsWith(h + "/")));
+}
 
-const READONLY_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: BarChart2 },
-  { href: "/groups", label: "Pedidos", icon: LayoutGrid },
-  { href: "/reports", label: "Reportes", icon: FileSpreadsheet },
-  { href: "/personal", label: "Personal", icon: UserCog },
-];
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+}
 
-// ─── Shared class tokens ──────────────────────────────────────────────────────
+const ROLE_LABEL: Record<Role, string> = {
+  super_admin: "Super administrador",
+  client_admin: "Administrador",
+  readonly: "Solo lectura",
+};
 
-// Inactive nav item on dark navbar
-const navItem = "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors text-white/75 hover:bg-white/10 hover:text-white";
-// Active nav item: golden pill, dark text
-const navItemActive = "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors bg-brand-gold text-brand-brown";
-// Dropdown panel
-const dropdownPanel = "absolute top-full left-0 mt-1.5 rounded-lg border border-border bg-card shadow-lg z-50 overflow-hidden";
-// Dropdown item
-const dropdownItem = "flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-amber-50 transition-colors";
+// ─── App shell ────────────────────────────────────────────────────────────────
+// Sidebar layout (row) when there is a profile; plain column otherwise
+// (login / no-profile bar), so the minimal top bar keeps working as before.
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { profile, loading } = useAuth();
+  const withSidebar = !loading && !!profile;
+  return (
+    <div className={`flex min-h-screen flex-1 flex-col ${withSidebar ? "md:flex-row" : ""}`}>
+      <Navbar />
+      <main className="flex-1 min-w-0">{children}</main>
+    </div>
+  );
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
 
 export function Navbar() {
   const pathname = usePathname();
   const { profile, clients, selectedClientId, selectClient, signOut, loading } = useAuth();
-  const [reportsOpen, setReportsOpen] = useState(false);
-  const [quotesOpen, setQuotesOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
-  const [userOpen, setUserOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [userOpen, setUserOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
 
   const role = (profile?.role ?? "readonly") as Role;
@@ -94,342 +151,238 @@ export function Navbar() {
       .catch(() => {});
   }, [isAdmin, profile]);
 
-  const closeAll = () => { setReportsOpen(false); setQuotesOpen(false); setAdminOpen(false); setUserOpen(false); };
-
   if (loading) return null;
 
-  // Auth loaded but no profile — show minimal header so user can always sign out
+  // Auth loaded but no profile — minimal bar so the user can always sign out
   if (!profile) {
     return (
-      <header className="sticky top-0 z-50 bg-navbar-bg shadow-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <span className="text-base font-bold tracking-tight text-brand-gold">Sylvia&apos;s House</span>
-          </Link>
-          <button
-            onClick={() => signOut()}
-            className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-white/75 hover:bg-white/10 hover:text-white transition-colors"
-          >
-            <LogOut className="h-4 w-4" />
-            Cerrar sesión
-          </button>
-        </div>
-      </header>
-    );
-  }
-
-  // ─── READONLY nav ─────────────────────────────────────────────────────────
-  if (role === "readonly") {
-    return (
-      <header className="sticky top-0 z-50 bg-navbar-bg shadow-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center px-4">
-          <Link href="/" className="flex items-center gap-2 mr-6 shrink-0">
-            <span className="text-base font-bold tracking-tight text-brand-gold">Sylvia&apos;s House</span>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-0.5">
-            {READONLY_NAV.map((item) => {
-              const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
-              return (
-                <Link key={item.href} href={item.href}
-                  className={isActive ? navItemActive : navItem}>
-                  <item.icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-2">
-            <button className="md:hidden rounded-md p-2 text-white/70 hover:bg-white/10"
-              onClick={() => setMobileOpen(!mobileOpen)}>
-              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-            <div className="relative hidden md:block">
-              <button onClick={() => setUserOpen(!userOpen)}
-                className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-white/75 hover:bg-white/10 hover:text-white transition-colors">
-                <User className="h-4 w-4" />
-                <span className="max-w-[120px] truncate">{profile.full_name}</span>
-                <ChevronDown className="h-3 w-3" />
-              </button>
-              {userOpen && (
-                <div className="absolute top-full right-0 mt-1.5 w-48 rounded-lg border border-border bg-card shadow-lg z-50 overflow-hidden">
-                  <div className="px-3 py-2 border-b border-border bg-amber-50/50">
-                    <p className="text-xs font-semibold truncate text-foreground">{profile.full_name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{profile.email}</p>
-                  </div>
-                  <Link href="/profile" onClick={closeAll}
-                    className={dropdownItem}>
-                    <User className="h-3.5 w-3.5 text-muted-foreground" /> Mi perfil
-                  </Link>
-                  <button onClick={() => { closeAll(); signOut(); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-rose-50 transition-colors">
-                    <LogOut className="h-3.5 w-3.5" /> Cerrar sesión
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {mobileOpen && (
-          <div className="md:hidden border-t border-white/10 bg-navbar-bg px-4 py-3 space-y-0.5">
-            {READONLY_NAV.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
-                className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-                  pathname === item.href ? "bg-brand-gold text-brand-brown font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white")}>
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            ))}
-            <div className="border-t border-white/10 pt-2 mt-2">
-              <Link href="/profile" onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">
-                <User className="h-4 w-4" /> Mi perfil
-              </Link>
-              <button onClick={() => { setMobileOpen(false); signOut(); }}
-                className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-rose-300 hover:bg-white/10">
-                <LogOut className="h-4 w-4" /> Cerrar sesión
-              </button>
-            </div>
-          </div>
-        )}
-        {userOpen && <div className="fixed inset-0 z-40" onClick={closeAll} />}
-      </header>
-    );
-  }
-
-  // ─── ADMIN nav (client_admin / super_admin) ───────────────────────────────
-  const visibleNavItems = ADMIN_NAV_ITEMS.filter((i) => !("minRole" in i) || hasAccess(role, i.minRole));
-  const visibleAdminItems = ADMIN_DROPDOWN.filter((i) => hasAccess(role, i.minRole));
-  const visibleQuotesItems = QUOTES_DROPDOWN.filter((i) => hasAccess(role, i.minRole));
-  const isReportsActive = pathname.startsWith("/reports");
-  const isQuotesActive = pathname.startsWith("/cotizaciones");
-  const isAdminActive = [...ADMIN_DROPDOWN, ...SUPER_ADMIN_ITEMS].some((i) => pathname.startsWith(i.href));
-
-  return (
-    <header className="sticky top-0 z-50 bg-navbar-bg shadow-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center px-4">
-        <Link href="/" className="flex items-center gap-2 mr-6 shrink-0">
-          <span className="text-base font-bold tracking-tight text-brand-gold">Sylvia&apos;s House</span>
+      <header
+        className="sticky top-0 z-50 flex h-14 w-full items-center justify-between px-4"
+        style={{ background: C.dark, fontFamily: FONT.sans }}
+      >
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: "#FBEFE6" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" className="h-8 w-8 object-contain mix-blend-multiply" />
+          </span>
+          <span className="text-base" style={{ fontFamily: FONT.serif, color: C.cream }}>Sylvia&apos;s House</span>
         </Link>
+        <button
+          onClick={() => signOut()}
+          className="flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm hover:bg-[#3A251D]"
+          style={{ color: "#DCCABE" }}
+        >
+          <LogOut className="h-4 w-4" />
+          Cerrar sesión
+        </button>
+      </header>
+    );
+  }
 
-        <nav className="hidden md:flex items-center gap-0.5">
-          {visibleNavItems.map((item) => {
-            const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"));
-            return (
-              <Link key={item.href} href={item.href}
-                className={isActive ? navItemActive : navItem}>
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
+  const sections = SECTIONS
+    .map((s) => ({ ...s, items: s.items.filter((i) => isVisible(i, role)) }))
+    .filter((s) => s.items.length > 0);
 
-          {/* Reports dropdown */}
-          <div className="relative">
-            <button onClick={() => { setReportsOpen(!reportsOpen); setAdminOpen(false); setQuotesOpen(false); setUserOpen(false); }}
-              className={isReportsActive ? navItemActive : navItem}>
-              <FileSpreadsheet className="h-4 w-4" />
-              Reportes
-              <ChevronDown className="h-3 w-3" />
-            </button>
-            {reportsOpen && (
-              <div className={cn(dropdownPanel, "w-44")}>
-                {REPORTS_ITEMS.map((item) => (
-                  <Link key={item.href} href={item.href} onClick={closeAll}
-                    className={dropdownItem}>
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
+  const selectedClient = clients.find((c) => c.id === selectedClientId) ?? null;
+  const canSwitchClient = role === "super_admin" && clients.length > 1;
+
+  const closeMobile = () => { setMobileOpen(false); setUserOpen(false); };
+
+  const sidebarBody = (
+    <>
+      {/* Brand */}
+      <Link
+        href="/"
+        onClick={closeMobile}
+        className="flex items-center gap-3 px-5 pt-[22px] pb-[18px] hover:no-underline"
+      >
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full" style={{ background: "#FBEFE6" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" className="h-11 w-11 object-contain mix-blend-multiply" />
+        </span>
+        <span>
+          <span className="block text-lg leading-[1.1]" style={{ fontFamily: FONT.serif, color: C.cream }}>
+            Sylvia&apos;s House
+          </span>
+          <span className="mt-[3px] block text-[11px] uppercase" style={{ letterSpacing: "0.08em", color: "#C9B3A5" }}>
+            Concesionario
+          </span>
+        </span>
+      </Link>
+
+      {/* Client */}
+      {selectedClient && (
+        <div className="px-3.5 pb-3.5">
+          <div
+            className="relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5"
+            style={{ border: `1px solid ${C.darkBorder}`, background: "#35221B", color: "#F4E8DF" }}
+          >
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
+              style={{ background: "#5F8A55" }}
+            >
+              {initials(selectedClient.name)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px]" style={{ color: "#C9B3A5" }}>Cliente</span>
+              <span className="block truncate text-[13px] font-semibold">{selectedClient.name}</span>
+            </span>
+            {canSwitchClient && (
+              <>
+                <ChevronsUpDown className="h-4 w-4 shrink-0" style={{ color: "#C9B3A5" }} />
+                {/* Native select overlaid on the card: same behavior as before (selectClient) */}
+                <select
+                  value={selectedClientId ?? ""}
+                  onChange={(e) => { selectClient(e.target.value); closeMobile(); }}
+                  aria-label="Cambiar cliente"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                >
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </>
             )}
-          </div>
-
-          {/* Cotizaciones dropdown */}
-          {visibleQuotesItems.length > 0 && (
-            <div className="relative">
-              <button onClick={() => { setQuotesOpen(!quotesOpen); setReportsOpen(false); setAdminOpen(false); setUserOpen(false); }}
-                className={isQuotesActive ? navItemActive : navItem}>
-                <FileText className="h-4 w-4" />
-                Cotizaciones
-                <ChevronDown className="h-3 w-3" />
-              </button>
-              {quotesOpen && (
-                <div className={cn(dropdownPanel, "w-48")}>
-                  {visibleQuotesItems.map((item) => (
-                    <Link key={item.href} href={item.href} onClick={closeAll}
-                      className={dropdownItem}>
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Admin dropdown */}
-          <div className="relative">
-            <button onClick={() => { setAdminOpen(!adminOpen); setReportsOpen(false); setQuotesOpen(false); setUserOpen(false); }}
-              className={isAdminActive ? navItemActive : navItem}>
-              <Settings className="h-4 w-4" />
-              Admin
-              {pendingCount > 0 && (
-                <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
-                  {pendingCount > 99 ? "99+" : pendingCount}
-                </span>
-              )}
-              <ChevronDown className="h-3 w-3" />
-            </button>
-            {adminOpen && (
-              <div className={cn(dropdownPanel, "w-52")}>
-                {visibleAdminItems.map((item) => (
-                  <Link key={item.href} href={item.href} onClick={closeAll}
-                    className={cn(dropdownItem, "justify-between")}>
-                    <span className="flex items-center gap-2">
-                      <item.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                      {item.label}
-                    </span>
-                    {item.href === "/requests" && pendingCount > 0 && (
-                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white leading-none">
-                        {pendingCount}
-                      </span>
-                    )}
-                  </Link>
-                ))}
-                {role === "super_admin" && visibleAdminItems.length > 0 && (
-                  <div className="border-t border-border my-1" />
-                )}
-                {role === "super_admin" && SUPER_ADMIN_ITEMS.map((item) => (
-                  <Link key={item.href} href={item.href} onClick={closeAll}
-                    className={dropdownItem}>
-                    <item.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          {role === "super_admin" && clients.length > 1 && (
-            <select value={selectedClientId ?? ""} onChange={(e) => selectClient(e.target.value)}
-              className="hidden md:block rounded-md border border-white/20 bg-white/10 px-2 py-1 text-xs text-white max-w-[140px] focus:outline-none focus:border-brand-gold">
-              {clients.map((c) => <option key={c.id} value={c.id} className="bg-card text-foreground">{c.name}</option>)}
-            </select>
-          )}
-          <button className="md:hidden rounded-md p-2 text-white/70 hover:bg-white/10"
-            onClick={() => setMobileOpen(!mobileOpen)}>
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-          <div className="relative hidden md:block">
-            <button onClick={() => { setUserOpen(!userOpen); closeAll(); setUserOpen((v) => !v); }}
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-white/75 hover:bg-white/10 hover:text-white transition-colors">
-              <User className="h-4 w-4" />
-              <span className="max-w-[120px] truncate">{profile.full_name}</span>
-              <ChevronDown className="h-3 w-3" />
-            </button>
-            {userOpen && (
-              <div className="absolute top-full right-0 mt-1.5 w-48 rounded-lg border border-border bg-card shadow-lg z-50 overflow-hidden">
-                <div className="px-3 py-2 border-b border-border bg-amber-50/50">
-                  <p className="text-xs font-semibold truncate text-foreground">{profile.full_name}</p>
-                  <p className="text-xs text-muted-foreground truncate">{profile.email}</p>
-                  <p className="text-xs text-muted-foreground capitalize">{role.replace("_", " ")}</p>
-                </div>
-                <Link href="/profile" onClick={closeAll}
-                  className={dropdownItem}>
-                  <User className="h-3.5 w-3.5 text-muted-foreground" /> Mi perfil
-                </Link>
-                {role === "super_admin" && clients.length > 1 && (
-                  <Link href="/select-client" onClick={closeAll}
-                    className={dropdownItem}>
-                    <RefreshCcw className="h-3.5 w-3.5 text-muted-foreground" /> Cambiar cliente
-                  </Link>
-                )}
-                <button onClick={() => { closeAll(); signOut(); }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-rose-50 transition-colors">
-                  <LogOut className="h-3.5 w-3.5" /> Cerrar sesión
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile menu */}
-      {mobileOpen && (
-        <div className="md:hidden border-t border-white/10 bg-navbar-bg px-4 py-3 space-y-0.5">
-          {role === "super_admin" && clients.length > 1 && (
-            <div className="mb-3">
-              <p className="text-xs text-white/50 px-1 mb-1 font-medium uppercase tracking-wider">Cliente activo</p>
-              <select value={selectedClientId ?? ""} onChange={(e) => { selectClient(e.target.value); setMobileOpen(false); }}
-                className="w-full rounded-md border border-white/20 bg-white/10 px-2 py-1.5 text-sm text-white focus:outline-none focus:border-brand-gold">
-                {clients.map((c) => <option key={c.id} value={c.id} className="bg-card text-foreground">{c.name}</option>)}
-              </select>
-            </div>
-          )}
-          {visibleNavItems.map((item) => (
-            <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
-              className={cn("flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-                pathname === item.href ? "bg-brand-gold text-brand-brown font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white")}>
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </Link>
-          ))}
-
-          <div className="border-t border-white/10 pt-2 mt-2">
-            <p className="text-xs text-white/50 px-3 mb-1 font-medium uppercase tracking-wider">Reportes</p>
-            {REPORTS_ITEMS.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
-                className="block rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">{item.label}</Link>
-            ))}
-          </div>
-
-          {visibleQuotesItems.length > 0 && (
-            <div className="border-t border-white/10 pt-2 mt-2">
-              <p className="text-xs text-white/50 px-3 mb-1 font-medium uppercase tracking-wider">Cotizaciones</p>
-              {visibleQuotesItems.map((item) => (
-                <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
-                  className="block rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">{item.label}</Link>
-              ))}
-            </div>
-          )}
-
-          <div className="border-t border-white/10 pt-2 mt-2">
-            <p className="text-xs text-white/50 px-3 mb-1 font-medium uppercase tracking-wider">
-              Admin {pendingCount > 0 && `(${pendingCount})`}
-            </p>
-            {visibleAdminItems.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
-                className="block rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">{item.label}</Link>
-            ))}
-            {role === "super_admin" && SUPER_ADMIN_ITEMS.map((item) => (
-              <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}
-                className="block rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">{item.label}</Link>
-            ))}
-          </div>
-
-          <div className="border-t border-white/10 pt-2 mt-2">
-            <Link href="/profile" onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">
-              <User className="h-4 w-4" /> Mi perfil
-            </Link>
-            {role === "super_admin" && clients.length > 1 && (
-              <Link href="/select-client" onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">
-                <RefreshCcw className="h-4 w-4" /> Cambiar cliente
-              </Link>
-            )}
-            <button onClick={() => { setMobileOpen(false); signOut(); }}
-              className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-rose-300 hover:bg-white/10">
-              <LogOut className="h-4 w-4" /> Cerrar sesión
-            </button>
           </div>
         </div>
       )}
 
-      {(reportsOpen || quotesOpen || adminOpen || userOpen) && <div className="fixed inset-0 z-40" onClick={closeAll} />}
-    </header>
+      {/* Sections */}
+      <nav className="flex flex-1 flex-col gap-[18px] px-2.5 pt-1 pb-4">
+        {sections.map((sec) => (
+          <div key={sec.title} className="flex flex-col gap-0.5">
+            <div
+              className="px-3 pb-1.5 text-[11px] font-semibold uppercase"
+              style={{ letterSpacing: "0.1em", color: "#B39C8E" }}
+            >
+              {sec.title}
+            </div>
+            {sec.items.map((item) => {
+              const active = isActive(item.href, pathname);
+              const Icon = item.icon;
+              const showBadge = item.badge === "requests" && pendingCount > 0;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={closeMobile}
+                  className="flex h-[38px] items-center gap-3 rounded-[10px] px-3 text-sm transition-colors hover:bg-[#3A251D] hover:no-underline"
+                  style={{
+                    background: active ? "#45291F" : undefined,
+                    color: active ? C.cream : "#DCCABE",
+                    fontWeight: active ? 700 : 500,
+                  }}
+                >
+                  <Icon className="h-5 w-5 shrink-0" style={{ color: active ? "#F08A6E" : "#B39C8E" }} />
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {showBadge && (
+                    <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white" style={{ background: "#E2654A" }}>
+                      {pendingCount > 99 ? "99+" : pendingCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* User */}
+      <div className="relative" style={{ borderTop: "1px solid #3F2A22" }}>
+        {userOpen && (
+          <div
+            className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl shadow-lg"
+            style={{ background: C.cardBg, border: `1px solid ${C.cardBorder}`, color: C.ink }}
+          >
+            <div className="px-3 py-2.5" style={{ borderBottom: `1px solid ${C.cardBorder}`, background: C.headBg }}>
+              <p className="truncate text-xs font-semibold">{profile.full_name}</p>
+              <p className="truncate text-xs" style={{ color: C.muted }}>{profile.email}</p>
+            </div>
+            <Link href="/profile" onClick={closeMobile} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-[#FBF6F0] hover:no-underline" style={{ color: C.ink }}>
+              <User className="h-3.5 w-3.5" style={{ color: C.muted }} /> Mi perfil
+            </Link>
+            {canSwitchClient && (
+              <Link href="/select-client" onClick={closeMobile} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-[#FBF6F0] hover:no-underline" style={{ color: C.ink }}>
+                <RefreshCcw className="h-3.5 w-3.5" style={{ color: C.muted }} /> Cambiar cliente
+              </Link>
+            )}
+          </div>
+        )}
+        <div className="flex items-center gap-2.5 px-5 py-3.5">
+          <button
+            onClick={() => setUserOpen((v) => !v)}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            title="Menú de usuario"
+          >
+            <span
+              className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white"
+              style={{ background: "#E2654A" }}
+            >
+              {initials(profile.full_name)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold" style={{ color: C.cream }}>{profile.full_name}</span>
+              <span className="block truncate text-xs" style={{ color: "#B39C8E" }}>{ROLE_LABEL[role]}</span>
+            </span>
+          </button>
+          <button
+            onClick={() => { closeMobile(); signOut(); }}
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+            className="rounded-lg p-1.5 hover:bg-[#3A251D]"
+            style={{ color: "#B39C8E" }}
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    </>
+  );
+
+  const asideStyle: React.CSSProperties = { background: C.dark, color: "#E9DCD3", fontFamily: FONT.sans };
+
+  return (
+    <>
+      {/* Desktop sidebar */}
+      <aside
+        className="sticky top-0 z-50 hidden h-screen w-[252px] shrink-0 flex-col overflow-y-auto md:flex print:hidden"
+        style={asideStyle}
+      >
+        {sidebarBody}
+      </aside>
+
+      {/* Mobile top bar */}
+      <header
+        className="sticky top-0 z-50 flex h-14 items-center justify-between px-4 md:hidden print:hidden"
+        style={{ background: C.dark, fontFamily: FONT.sans }}
+      >
+        <Link href="/" className="flex items-center gap-2.5 hover:no-underline">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: "#FBEFE6" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" className="h-8 w-8 object-contain mix-blend-multiply" />
+          </span>
+          <span className="text-base" style={{ fontFamily: FONT.serif, color: C.cream }}>Sylvia&apos;s House</span>
+        </Link>
+        <button
+          className="rounded-lg p-2 hover:bg-[#3A251D]"
+          style={{ color: "#DCCABE" }}
+          onClick={() => setMobileOpen((v) => !v)}
+          aria-label="Menú"
+        >
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </header>
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden print:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={closeMobile} />
+          <aside className="absolute inset-y-0 left-0 flex w-[272px] flex-col overflow-y-auto shadow-xl" style={asideStyle}>
+            {sidebarBody}
+          </aside>
+        </div>
+      )}
+
+      {/* Click-away for the user menu (desktop) */}
+      {userOpen && !mobileOpen && <div className="fixed inset-0 z-40 hidden md:block" onClick={() => setUserOpen(false)} />}
+    </>
   );
 }

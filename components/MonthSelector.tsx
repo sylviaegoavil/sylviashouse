@@ -17,7 +17,7 @@ interface MonthSelectorProps {
 export function MonthSelector({ value, onChange }: MonthSelectorProps) {
   const [year, month] = value.split("-").map(Number);
 
-  const cls = "rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
+  const cls = "rounded-[10px] border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
   return (
     <div className="flex items-center gap-2">

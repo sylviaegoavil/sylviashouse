@@ -7,9 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-heading: var(--font-figtree), system-ui, sans-serif;
+  --font-serif: var(--font-young-serif), Georgia, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,17 +50,26 @@
 
   /* ── Brand palette: remap amber-700/800 to coral so all bg-amber-700 usage
         becomes the brand terracotta automatically ─────────────────────────── */
-  --color-amber-50:  oklch(0.986 0.012 85);   /* warm cream tint */
-  --color-amber-700: oklch(0.497 0.196 34);   /* #C1440E coral/terracotta  */
-  --color-amber-800: oklch(0.425 0.173 33);   /* darker coral for hover    */
-  --color-amber-900: oklch(0.358 0.145 33);   /* deepest coral             */
+
+
+  /* ── Redesign: warm remap of Tailwind status palettes (purely visual) ── */
+  --color-green-50: #F1F6EE; --color-green-100: #E7F0E1; --color-green-200: #CFE0C5; --color-green-300: #AFCB9F; --color-green-400: #86AD74; --color-green-500: #5F8A55; --color-green-600: #4F7646; --color-green-700: #3F6536; --color-green-800: #33522C; --color-green-900: #284022; --color-green-950: #1A2B16;
+  --color-emerald-50: #F1F6EE; --color-emerald-100: #E7F0E1; --color-emerald-200: #CFE0C5; --color-emerald-300: #AFCB9F; --color-emerald-400: #86AD74; --color-emerald-500: #5F8A55; --color-emerald-600: #4F7646; --color-emerald-700: #3F6536; --color-emerald-800: #33522C; --color-emerald-900: #284022; --color-emerald-950: #1A2B16;
+  --color-red-50: #FDF1EC; --color-red-100: #FCE4D8; --color-red-200: #F6C8B6; --color-red-300: #EFA48A; --color-red-400: #E2654A; --color-red-500: #D9583C; --color-red-600: #C24E33; --color-red-700: #B4472F; --color-red-800: #8E3420; --color-red-900: #6E2818; --color-red-950: #4A1B10;
+  --color-rose-50: #FDF1EC; --color-rose-100: #FCE4D8; --color-rose-200: #F6C8B6; --color-rose-300: #EFA48A; --color-rose-400: #E2654A; --color-rose-500: #D9583C; --color-rose-600: #C24E33; --color-rose-700: #B4472F; --color-rose-800: #8E3420; --color-rose-900: #6E2818; --color-rose-950: #4A1B10;
+  --color-orange-50: #FDF1EC; --color-orange-100: #FCE9DF; --color-orange-200: #F6CDB8; --color-orange-300: #F0A98A; --color-orange-400: #E8865F; --color-orange-500: #E2654A; --color-orange-600: #C24E33; --color-orange-700: #A9412A; --color-orange-800: #8E3420; --color-orange-900: #6E2818; --color-orange-950: #4A1B10;
+  --color-yellow-50: #FDF7EC; --color-yellow-100: #FBF0D9; --color-yellow-200: #F5DFB0; --color-yellow-300: #ECCB85; --color-yellow-400: #E2B566; --color-yellow-500: #D39B3F; --color-yellow-600: #B47E2A; --color-yellow-700: #8A5A12; --color-yellow-800: #6E470E; --color-yellow-900: #55370B; --color-yellow-950: #382407;
+  --color-blue-50: #EFF4F6; --color-blue-100: #E1EAEF; --color-blue-200: #C6D6DF; --color-blue-300: #A1BBC9; --color-blue-400: #7C9CAE; --color-blue-500: #5B7C93; --color-blue-600: #4A687D; --color-blue-700: #3C5667; --color-blue-800: #304553; --color-blue-900: #253642; --color-blue-950: #18242C;
+  --color-purple-50: #F7EFF4; --color-purple-100: #EFDFE9; --color-purple-200: #DDC0D2; --color-purple-300: #C49BB5; --color-purple-400: #A77594; --color-purple-500: #8E5A7E; --color-purple-600: #7A4A6B; --color-purple-700: #6B3F5C; --color-purple-800: #56334A; --color-purple-900: #432839; --color-purple-950: #2C1A25;
+  --color-gray-50: #FBF6F0; --color-gray-100: #F6ECE3; --color-gray-200: #EADDD1; --color-gray-300: #D9C8BA; --color-gray-400: #B8A395; --color-gray-500: #8A7366; --color-gray-600: #6E5A50; --color-gray-700: #4A342B; --color-gray-800: #34201A; --color-gray-900: #2B1A14; --color-gray-950: #1C110D;
+  --color-amber-50: #FDF7EC; --color-amber-100: #FBF0D9; --color-amber-200: #F5DFB0; --color-amber-300: #ECCB85; --color-amber-400: #E2B566; --color-amber-500: #D39B3F; --color-amber-600: #B47E2A; --color-amber-700: #C24E33; --color-amber-800: #A9412A; --color-amber-900: #8E3420; --color-amber-950: #382407;
 
   /* Convenience brand tokens (bg-brand-gold, text-brand-gold, etc.) */
   --color-brand-gold:   oklch(0.728 0.128 63);  /* #E8A33D golden/mustard  */
   --color-brand-coral:  oklch(0.497 0.196 34);  /* #C1440E terracotta      */
   --color-brand-cream:  oklch(0.984 0.009 82);  /* #FDF8F3 cream bg        */
   --color-brand-brown:  oklch(0.237 0.046 43);  /* #3D2817 dark warm text  */
-  --color-navbar-bg:    oklch(0.213 0.046 40);  /* #3A1D09 very dark warm brown for navbar */
+  --color-navbar-bg:    #2B1A14;                 /* redesign dark brown */
 
   /* ── Warm shadows (replaces cold gray defaults) ─────────────────────────── */
   --shadow-sm: 0 1px 3px 0 oklch(0.237 0.046 43 / 0.10), 0 1px 2px -1px oklch(0.237 0.046 43 / 0.07);
@@ -68,39 +78,40 @@
 }
 
 :root {
-  /* ── Warm brand palette ─────────────────────────────────────────────────── */
-  --background: oklch(0.984 0.009 82);         /* #FDF8F3 warm cream          */
-  --foreground: oklch(0.237 0.046 43);         /* #3D2817 dark warm brown     */
-  --card: oklch(1 0 0);                        /* white cards for contrast    */
-  --card-foreground: oklch(0.237 0.046 43);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.237 0.046 43);
-  --primary: oklch(0.497 0.196 34);            /* #C1440E coral / terracotta  */
-  --primary-foreground: oklch(0.99 0 0);       /* white                       */
-  --secondary: oklch(0.963 0.016 79);          /* warm light cream            */
-  --secondary-foreground: oklch(0.497 0.196 34);  /* coral for secondary buttons */
-  --muted: oklch(0.963 0.016 79);              /* warm muted bg               */
-  --muted-foreground: oklch(0.497 0.033 51);   /* warm gray-brown             */
-  --accent: oklch(0.728 0.128 63);             /* #E8A33D golden/mustard      */
-  --accent-foreground: oklch(0.237 0.046 43);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.915 0.019 78);             /* #EFE6DA warm beige border   */
-  --input: oklch(0.915 0.019 78);
-  --ring: oklch(0.497 0.196 34);               /* coral focus ring            */
-  --chart-1: oklch(0.497 0.196 34);            /* coral                       */
-  --chart-2: oklch(0.728 0.128 63);            /* golden                      */
-  --chart-3: oklch(0.65 0.14 145);             /* green                       */
-  --chart-4: oklch(0.58 0.15 230);             /* blue                        */
-  --chart-5: oklch(0.52 0.16 290);             /* purple                      */
-  --radius: 0.625rem;
-  --sidebar: oklch(0.963 0.016 79);
-  --sidebar-foreground: oklch(0.237 0.046 43);
-  --sidebar-primary: oklch(0.497 0.196 34);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.935 0.020 78);
-  --sidebar-accent-foreground: oklch(0.237 0.046 43);
-  --sidebar-border: oklch(0.915 0.019 78);
-  --sidebar-ring: oklch(0.497 0.196 34);
+  /* ── Redesign palette (design/Sylvia House Rediseño.dc.html, lib/design-tokens.ts) ── */
+  --background: #FAF5EF;          /* page cream            */
+  --foreground: #34201A;          /* ink                   */
+  --card: #FFFDFB;
+  --card-foreground: #34201A;
+  --card-border: #EEE3D8;
+  --popover: #FFFFFF;
+  --popover-foreground: #34201A;
+  --primary: #C24E33;             /* terracotta buttons    */
+  --primary-foreground: #FFFFFF;
+  --secondary: #F6ECE3;
+  --secondary-foreground: #4A342B;
+  --muted: #FBF6F0;               /* table heads, soft bg  */
+  --muted-foreground: #8A7366;
+  --accent: #F6ECE3;              /* hover surfaces        */
+  --accent-foreground: #34201A;
+  --destructive: #B4472F;
+  --border: #EADDD1;
+  --input: #E2D3C5;
+  --ring: #C24E33;
+  --chart-1: #C24E33;
+  --chart-2: #E2B566;
+  --chart-3: #5F8A55;
+  --chart-4: #5B7C93;
+  --chart-5: #8E5A7E;
+  --radius: 0.75rem;              /* 12px controls         */
+  --sidebar: #2B1A14;
+  --sidebar-foreground: #E9DCD3;
+  --sidebar-primary: #F08A6E;
+  --sidebar-primary-foreground: #FFF6EE;
+  --sidebar-accent: #45291F;
+  --sidebar-accent-foreground: #FFF6EE;
+  --sidebar-border: #3F2A22;
+  --sidebar-ring: #C24E33;
 }
 
 .dark {
@@ -151,7 +162,7 @@
   /* ── Global form label styling ──────────────────────────────────────────── */
   label {
     font-weight: 600;
-    color: oklch(0.237 0.046 43); /* brand-brown */
+    color: #34201A;
   }
 
   /* ── Inputs / selects: white bg on cream, coral focus border ────────────── */
@@ -166,7 +177,19 @@
   select:focus-visible,
   textarea:focus,
   textarea:focus-visible {
-    border-color: oklch(0.497 0.196 34); /* coral */
-    outline-color: oklch(0.497 0.196 34 / 0.25);
+    border-color: #C24E33;
+    outline-color: rgb(194 78 51 / 0.25);
   }
+}
+
+/* ── Redesign: page titles ─────────────────────────────────────────────────
+   Unlayered on purpose so it wins over per-page utility classes
+   (text-3xl font-bold …) without touching every page's markup. */
+main h1 {
+  font-family: var(--font-young-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.1;
+  color: #34201A;
+  font-size: clamp(30px, 3.2vw, 46px);
 }

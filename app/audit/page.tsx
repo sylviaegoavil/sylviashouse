@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { History } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
@@ -46,13 +45,10 @@ export default function AuditPage() {
   }, [page]);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight mb-1 flex items-center gap-2">
-          <History className="h-7 w-7 text-amber-700" />
-          Historial de cambios
-        </h1>
-        <p className="text-muted-foreground">Log de todas las acciones realizadas en el sistema.</p>
+        <h1 className="text-3xl font-bold tracking-tight mb-1">Historial de cambios</h1>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Log de todas las acciones realizadas en el sistema.</p>
       </div>
 
       {loading ? (
@@ -91,7 +87,7 @@ export default function AuditPage() {
             <button
               disabled={page === 0}
               onClick={() => setPage((p) => p - 1)}
-              className="rounded border border-input px-3 py-1.5 text-sm disabled:opacity-40 hover:bg-muted"
+              className="rounded-[10px] border border-input px-3 py-1.5 text-sm disabled:opacity-40 hover:bg-muted"
             >
               ← Anterior
             </button>
@@ -99,7 +95,7 @@ export default function AuditPage() {
             <button
               disabled={entries.length < PAGE_SIZE}
               onClick={() => setPage((p) => p + 1)}
-              className="rounded border border-input px-3 py-1.5 text-sm disabled:opacity-40 hover:bg-muted"
+              className="rounded-[10px] border border-input px-3 py-1.5 text-sm disabled:opacity-40 hover:bg-muted"
             >
               Siguiente →
             </button>

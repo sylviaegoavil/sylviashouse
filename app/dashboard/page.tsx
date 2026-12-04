@@ -1,9 +1,10 @@
 "use client";
 
+import { previousMonth } from "@/lib/utils";
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import {
-  AlertCircle, CheckCircle, BarChart2, TrendingUp, Users, AlertTriangle,
+  AlertCircle, CheckCircle, AlertTriangle,
 } from "lucide-react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -13,6 +14,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
+import { C, groupColor as designGroupColor } from "@/lib/design-tokens";
 import {
   fetchWorkerLastOrders,
   fetchActiveWorkers,
@@ -25,16 +27,12 @@ const MONTHS_ES = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
-const GROUP_COLOR_MAP: Record<string, string> = {
-  "APT ALMUERZOS":   "#3B82F6",
-  "APT CENAS":       "#EF4444",
-  "PATIO ALMUERZOS": "#22C55E",
-  "PATIO CENAS":     "#EAB308",
-  "PRODUCCIÓN":      "#8B5CF6",
-  "STAFF":           "#F97316",
+// Group hues from the redesign; unknown names fall back to a warm rotation
+const FALLBACK_COLORS = ["#C24E33", "#E2B566", "#5F8A55", "#5B7C93", "#8E5A7E", "#B4472F"];
+const groupColor = (name: string, i: number) => {
+  const c = designGroupColor(name);
+  return c === C.faint ? FALLBACK_COLORS[i % FALLBACK_COLORS.length] : c;
 };
-const FALLBACK_COLORS = ["#d97706", "#ea580c", "#ca8a04", "#16a34a", "#0284c7", "#7c3aed"];
-const groupColor = (name: string, i: number) => GROUP_COLOR_MAP[name] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length];
 
 interface GroupInfo {
   id: string;
@@ -88,8 +86,9 @@ export default function DashboardPage() {
   const isReadonly = profile?.role === "readonly";
 
   const nowRef = useMemo(() => new Date(), []);
-  const [selectedYear, setSelectedYear] = useState(nowRef.getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(nowRef.getMonth() + 1);
+  // Default to the PREVIOUS month (same helper as the grid; Jan → Dec of the previous year)
+  const [selectedYear, setSelectedYear] = useState(() => Number(previousMonth(nowRef).slice(0, 4)));
+  const [selectedMonth, setSelectedMonth] = useState(() => Number(previousMonth(nowRef).slice(5, 7)));
   const [inactiveMonths, setInactiveMonths] = useState(3);
   const [inactiveGroupFilter, setInactiveGroupFilter] = useState("");
 
@@ -244,9 +243,8 @@ export default function DashboardPage() {
   }, [groupCards, workdays]);
   const completeGroupsCount = useMemo(() => groupCards.filter((g) => g.isComplete).length, [groupCards]);
 
-  const progressColor = progressPct > 90 ? "bg-green-500" : progressPct >= 50 ? "bg-amber-500" : "bg-primary";
-  const progressTextColor = progressPct > 90 ? "text-green-700" : progressPct >= 50 ? "text-amber-700" : "text-primary";
-  const progressBg = progressPct > 90 ? "bg-green-50 border-green-200" : progressPct >= 50 ? "bg-amber-50 border-amber-200" : "bg-rose-50 border-rose-200";
+  const progressColor = progressPct > 90 ? "bg-[#5F8A55]" : progressPct >= 50 ? "bg-[#E2B566]" : "bg-primary";
+  const progressTextColor = progressPct > 90 ? "text-[#3F6536]" : progressPct >= 50 ? "text-[#8A5A12]" : "text-primary";
 
   const isCurrentMonth = selectedYear === nowRef.getFullYear() && selectedMonth === nowRef.getMonth() + 1;
   const selectedDateObj = new Date(selectedYear, selectedMonth - 1, 1);
@@ -334,13 +332,13 @@ export default function DashboardPage() {
   }, [filteredInactiveWorkers]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
 
       {/* Deadline banner */}
       {showDeadlineBanner && (
-        <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-          <p className="text-sm text-red-800">
+        <div className="rounded-2xl bg-[#FCE9DF] border border-[#F2C9B6] px-4 py-3 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-[#B4472F] shrink-0 mt-0.5" />
+          <p className="text-sm text-[#8E3420]">
             <span className="font-semibold">Recordatorio:</span> La información de {MONTHS_ES[prevMonth]} {prevYear}{" "}
             debe estar lista antes del 10 de {MONTHS_ES[nowRef.getMonth() + 1]}.
             {prevMissingDays > 0 && (
@@ -351,16 +349,24 @@ export default function DashboardPage() {
       )}
 
       {/* Header + month selector */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-primary">Dashboard</h1>
-          <p className="text-muted-foreground">Visión general del sistema</p>
+          <h1>Dashboard</h1>
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">Pedidos por grupo y día.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold ${
+              progressPct >= 100 ? "bg-[#E7F0E1] text-[#3F6536]" : "bg-[#FBF0D9] text-[#8A5A12]"
+            }`}
+          >
+            {progressPct >= 100 ? <CheckCircle className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+            {progressPct >= 100 ? "Mes completo" : `${progressPct.toFixed(1)}% cargado`}
+          </span>
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className="rounded-md border border-input px-3 py-2 text-sm bg-background"
+            className="h-10 rounded-xl border border-[#E6D8CB] px-3 text-sm font-semibold bg-[#FFFDFB]"
           >
             {MONTHS_ES.slice(1).map((name, i) => (
               <option key={i + 1} value={i + 1}>{name}</option>
@@ -369,15 +375,49 @@ export default function DashboardPage() {
           <select
             value={selectedYear}
             onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="rounded-md border border-input px-3 py-2 text-sm bg-background"
+            className="h-10 rounded-xl border border-[#E6D8CB] px-3 text-sm font-semibold bg-[#FFFDFB]"
           >
             {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
       </div>
 
+      {/* KPI row (redesign) — read-only views of values computed above */}
+      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+        <div className="rounded-[18px] px-[22px] py-5" style={{ background: C.dark, color: C.cream }}>
+          <div className="text-[13px] font-medium opacity-85">Pedidos del mes</div>
+          <div className="mt-1.5 text-[34px] leading-none tabular-nums" style={{ fontFamily: "var(--font-young-serif), serif" }}>
+            {totalCurrent.toLocaleString("es-PE")}
+          </div>
+          <div className="mt-2 text-[13px]" style={{ color: diffPct && parseFloat(diffPct) < 0 ? "#F4B9A6" : "#BFE0B4" }}>
+            {diffPct ? `${parseFloat(diffPct) >= 0 ? "+" : ""}${diffPct}% vs ${MONTHS_ES[prevMonth].toLowerCase()} ${prevYear}` : "Sin mes anterior"}
+          </div>
+        </div>
+        <div className="rounded-[18px] border border-[#EEE3D8] bg-[#FFFDFB] px-[22px] py-5">
+          <div className="text-[13px] font-medium text-[#8A7366]">Días cargados</div>
+          <div className="mt-1.5 text-[34px] leading-none tabular-nums" style={{ fontFamily: "var(--font-young-serif), serif" }}>
+            {daysLoaded}<span className="text-lg text-[#8A7366]">/{workdays}</span>
+          </div>
+          <div className="mt-2 text-[13px] text-[#8A7366]">{MONTHS_ES[selectedMonth]} {selectedYear}</div>
+        </div>
+        <div className="rounded-[18px] border border-[#EEE3D8] bg-[#FFFDFB] px-[22px] py-5">
+          <div className="text-[13px] font-medium text-[#8A7366]">Grupos completos</div>
+          <div className="mt-1.5 text-[34px] leading-none tabular-nums" style={{ fontFamily: "var(--font-young-serif), serif" }}>
+            {completeGroupsCount}<span className="text-lg text-[#8A7366]">/{groupCards.length}</span>
+          </div>
+          <div className="mt-2 text-[13px] text-[#8A7366]">{progressPct.toFixed(1)}% de avance</div>
+        </div>
+        <a href="#sin-actividad" className="rounded-[18px] border border-[#EEE3D8] bg-[#FFFDFB] px-[22px] py-5 hover:no-underline">
+          <div className="text-[13px] font-medium text-[#8A7366]">Sin actividad</div>
+          <div className="mt-1.5 text-[34px] leading-none tabular-nums text-[#34201A]" style={{ fontFamily: "var(--font-young-serif), serif" }}>
+            {loadingInactive ? "—" : inactiveWorkers.length}
+          </div>
+          <div className="mt-2 text-[13px] font-semibold text-[#A9412A]">Revisar trabajadores →</div>
+        </a>
+      </div>
+
       {/* Month progress bar */}
-      <Card className={`border ${progressBg}`}>
+      <Card>
         <CardContent className="pt-5 pb-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <p className="font-semibold">
@@ -387,14 +427,14 @@ export default function DashboardPage() {
               {completeGroupsCount} de {groupCards.length} grupos completos
             </span>
           </div>
-          <div className="w-full h-3 bg-white/70 rounded-full overflow-hidden border border-white/50">
+          <div className="w-full h-2.5 bg-[#F3EAE1] rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${progressColor}`}
               style={{ width: `${progressPct}%` }}
             />
           </div>
           {showPastAlert && missingDays > 0 && (
-            <p className="text-sm text-red-700 mt-3 flex items-center gap-2">
+            <p className="text-sm text-[#B4472F] mt-3 flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               Faltan <strong>{missingDays} día{missingDays > 1 ? "s" : ""}</strong> por cargar para{" "}
               {MONTHS_ES[selectedMonth]}. Fecha límite de entrega: 10 de {MONTHS_ES[deadlineMonth]} {deadlineYear}.
@@ -409,8 +449,7 @@ export default function DashboardPage() {
       ) : (
         <>
           <div>
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
-              <BarChart2 className="h-5 w-5 text-primary" />
+            <h2 className="text-[17px] font-bold mb-4 flex items-center gap-2 text-foreground">
               Resumen por grupo
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -419,21 +458,20 @@ export default function DashboardPage() {
                 const pct = workdays > 0 ? Math.min(100, (g.daysLoaded / workdays) * 100) : 0;
                 return (
                   <Link key={g.id} href={`/groups/${g.id}`}>
-                    <Card className="cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5 h-full overflow-hidden border border-border">
-                      <div className="h-1" style={{ backgroundColor: color }} />
+                    <Card className="cursor-pointer hover:shadow-md transition-all hover:-translate-y-0.5 h-full overflow-hidden">
                       <CardContent className="pt-4 pb-4">
                         <div className="flex items-start justify-between mb-3 gap-2">
-                          <p className="font-bold text-sm leading-snug text-foreground">{g.name}</p>
+                          <p className="flex items-center gap-2 font-bold text-[15px] leading-snug text-foreground"><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} />{g.name}</p>
                           {g.isComplete ? (
-                            <Badge className="bg-green-100 text-green-700 border-0 shrink-0 text-xs">✓ Completo</Badge>
+                            <Badge className="bg-[#E7F0E1] text-[#3F6536] border-0 shrink-0 text-xs">Completo</Badge>
                           ) : (
-                            <Badge className="bg-amber-50 text-amber-700 border-0 shrink-0 text-xs">⏳ Pendiente</Badge>
+                            <Badge className="bg-[#FBF0D9] text-[#8A5A12] border-0 shrink-0 text-xs">Pendiente</Badge>
                           )}
                         </div>
                         <div className="grid grid-cols-2 gap-3 text-sm mb-3">
                           <div>
                             <p className="text-xs text-muted-foreground mb-0.5">Pedidos</p>
-                            <p className="font-bold text-2xl" style={{ color }}>{g.orderCount.toLocaleString()}</p>
+                            <p className="font-bold text-2xl tabular-nums text-foreground">{g.orderCount.toLocaleString()}</p>
                           </div>
                           <div>
                             <p className="text-xs text-muted-foreground mb-0.5">Días cargados</p>
@@ -443,10 +481,10 @@ export default function DashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-[#F3EAE1] rounded-full overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${g.isComplete ? "bg-green-500" : "bg-amber-500"}`}
-                            style={{ width: `${pct}%` }}
+                            className="h-full rounded-full"
+                            style={{ width: `${pct}%`, backgroundColor: color }}
                           />
                         </div>
                         {Object.keys(g.manualProducts).length > 0 && (
@@ -465,12 +503,11 @@ export default function DashboardPage() {
           {/* Stacked bar chart */}
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <BarChart2 className="h-4 w-4 text-primary" />
+              <CardTitle className="flex items-center gap-2">
                 Pedidos por día — {MONTHS_ES[selectedMonth]} {selectedYear}
               </CardTitle>
               {missingWorkdays.length > 0 && (
-                <p className="text-xs text-red-600 flex items-center gap-1">
+                <p className="text-xs text-[#B4472F] flex items-center gap-1">
                   <AlertCircle className="h-3 w-3" />
                   Sin datos: días {missingWorkdays.join(", ")}
                 </p>
@@ -479,10 +516,10 @@ export default function DashboardPage() {
             <CardContent>
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={barData} margin={{ top: 4, right: 8, left: -10, bottom: 0 }} barSize={14}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 10 }} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <Tooltip />
+                  <CartesianGrid vertical={false} stroke="#F3EAE1" />
+                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#8A7366" }} tickLine={false} axisLine={{ stroke: "#EADDD1" }} />
+                  <YAxis tick={{ fontSize: 11, fill: "#8A7366" }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid #EEE3D8", fontSize: 12 }} cursor={{ fill: "#FBEDE4" }} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   {groups.map((g, i) => (
                     <Bar
@@ -501,24 +538,23 @@ export default function DashboardPage() {
           <Card>
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-primary" />
-                  Comparativo mensual
+                <CardTitle className="flex items-center gap-2">
+                  Acumulado del mes vs anterior
                 </CardTitle>
                 <div className="text-xs space-y-0.5 text-right">
                   <p>
-                    <span className="font-semibold" style={{ color: "#d97706" }}>
+                    <span className="font-semibold" style={{ color: "#C24E33" }}>
                       {MONTHS_ES[selectedMonth]} {selectedYear}:
                     </span>{" "}
                     {totalCurrent.toLocaleString()} pedidos
                   </p>
                   <p>
-                    <span className="font-semibold text-gray-400">
+                    <span className="font-semibold text-[#A8958A]">
                       {MONTHS_ES[prevMonth]} {prevYear}:
                     </span>{" "}
                     {totalPrev.toLocaleString()} pedidos
                     {diffPct && (
-                      <span className={parseFloat(diffPct) >= 0 ? "text-green-600 ml-1" : "text-red-600 ml-1"}>
+                      <span className={parseFloat(diffPct) >= 0 ? "text-[#3F6536] ml-1" : "text-[#B4472F] ml-1"}>
                         ({parseFloat(diffPct) >= 0 ? "+" : ""}{diffPct}%)
                       </span>
                     )}
@@ -529,17 +565,17 @@ export default function DashboardPage() {
             <CardContent>
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={lineData} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 10 }} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                  <Tooltip />
+                  <CartesianGrid vertical={false} stroke="#F3EAE1" />
+                  <XAxis dataKey="day" tick={{ fontSize: 10, fill: "#8A7366" }} tickLine={false} axisLine={{ stroke: "#EADDD1" }} />
+                  <YAxis tick={{ fontSize: 11, fill: "#8A7366" }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid #EEE3D8", fontSize: 12 }} cursor={{ fill: "#FBEDE4" }} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Line
                     type="monotone"
                     dataKey="current"
                     name={`${MONTHS_ES[selectedMonth]} ${selectedYear}`}
-                    stroke="#d97706"
-                    strokeWidth={2}
+                    stroke="#C24E33"
+                    strokeWidth={2.5}
                     dot={false}
                     connectNulls={false}
                   />
@@ -547,7 +583,7 @@ export default function DashboardPage() {
                     type="monotone"
                     dataKey="previous"
                     name={`${MONTHS_ES[prevMonth]} ${prevYear}`}
-                    stroke="#9ca3af"
+                    stroke="#C9B3A5"
                     strokeWidth={2}
                     dot={false}
                     strokeDasharray="5 3"
@@ -560,9 +596,8 @@ export default function DashboardPage() {
 
           {/* Inactive workers */}
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Users className="h-5 w-5 text-amber-700" />
+            <div id="sin-actividad" className="flex flex-wrap items-center justify-between gap-4 mb-4 scroll-mt-6">
+              <h2 className="text-[17px] font-bold flex items-center gap-2">
                 Trabajadores sin actividad
                 {filteredInactiveWorkers.length > 0 && (
                   <Badge variant="secondary">{filteredInactiveWorkers.length}</Badge>
@@ -572,7 +607,7 @@ export default function DashboardPage() {
                 <select
                   value={inactiveGroupFilter}
                   onChange={(e) => setInactiveGroupFilter(e.target.value)}
-                  className="rounded-md border border-input px-2 py-1 text-sm bg-white"
+                  className="h-9 rounded-[10px] border border-input px-2.5 text-sm bg-white"
                 >
                   <option value="">Todos los grupos</option>
                   {groups.map((g) => (
@@ -584,7 +619,7 @@ export default function DashboardPage() {
                 <select
                   value={inactiveMonths}
                   onChange={(e) => setInactiveMonths(Number(e.target.value))}
-                  className="rounded-md border border-input px-2 py-1 text-sm bg-white"
+                  className="h-9 rounded-[10px] border border-input px-2.5 text-sm bg-white"
                 >
                   {[1, 2, 3, 4, 5, 6, 12].map((n) => (
                     <option key={n} value={n}>{n} {n === 1 ? "mes" : "meses"}</option>
@@ -597,7 +632,7 @@ export default function DashboardPage() {
               <div className="text-center py-8 text-muted-foreground text-sm">Cargando...</div>
             ) : inactiveError ? (
               <Card>
-                <CardContent className="py-8 text-center text-red-600 text-sm">
+                <CardContent className="py-8 text-center text-[#B4472F] text-sm">
                   No se pudo calcular la actividad: {inactiveError}. Verifica que la función
                   worker_last_orders exista en Supabase (supabase-worker-last-order.sql).
                 </CardContent>
@@ -605,7 +640,7 @@ export default function DashboardPage() {
             ) : inactiveWorkers.length === 0 ? (
               <Card>
                 <CardContent className="py-8 text-center text-muted-foreground text-sm">
-                  <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
+                  <CheckCircle className="h-8 w-8 text-[#5F8A55] mx-auto mb-2" />
                   Todos los trabajadores tienen actividad reciente
                 </CardContent>
               </Card>
@@ -624,7 +659,7 @@ export default function DashboardPage() {
                           <div key={w.id} className="flex items-center justify-between py-2">
                             <div>
                               <p className="text-sm font-medium">{w.full_name}</p>
-                              <p className="text-xs text-muted-foreground">{w.doc_number}</p>
+                              <p className="text-xs text-muted-foreground font-mono">{w.doc_number}</p>
                             </div>
                             <p className="text-xs text-muted-foreground">
                               {w.lastOrder

@@ -588,7 +588,7 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
                     Estos pedidos fueron asociados a un trabajador
                   </CardDescription>
                 </div>
-                <div className="flex rounded-md border border-input overflow-hidden text-sm">
+                <div className="flex rounded-[10px] border border-input overflow-hidden text-sm">
                   <button
                     onClick={() => setReviewOnly(false)}
                     className={`px-3 py-1.5 transition-colors ${!reviewOnly ? "bg-primary text-primary-foreground font-medium" : "hover:bg-muted"}`}

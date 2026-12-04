@@ -1,13 +1,16 @@
 "use client";
 
+import { previousMonth } from "@/lib/utils";
 import React, { useState } from "react";
 import { Download, FileSpreadsheet, Archive } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-const CURRENT_YEAR = new Date().getFullYear();
-const CURRENT_MONTH = new Date().getMonth() + 1;
+// Default month = previous month (shared helper; Jan → Dec of the previous year)
+const DEFAULT_PERIOD = previousMonth();
+const DEFAULT_YEAR = Number(DEFAULT_PERIOD.slice(0, 4));
+const DEFAULT_MONTH = Number(DEFAULT_PERIOD.slice(5, 7));
 
 const MONTHS = [
   { value: 1, label: "Enero" }, { value: 2, label: "Febrero" },
@@ -43,8 +46,8 @@ const EXCEL_TYPES = [
 ];
 
 export default function ReportsPage() {
-  const [month, setMonth] = useState(CURRENT_MONTH);
-  const [year, setYear] = useState(CURRENT_YEAR);
+  const [month, setMonth] = useState(DEFAULT_MONTH);
+  const [year, setYear] = useState(DEFAULT_YEAR);
   const [loading, setLoading] = useState<string | null>(null);
 
   const monthParam = `${year}-${String(month).padStart(2, "0")}`;
@@ -111,10 +114,10 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Reportes</h1>
-        <p className="text-muted-foreground">Genera y descarga los Excel mensuales con consolidados e IGV.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Genera y descarga los Excel mensuales con consolidados e IGV.</p>
       </div>
 
       {/* Month/Year selector */}
@@ -129,7 +132,7 @@ export default function ReportsPage() {
               <select
                 value={month}
                 onChange={(e) => setMonth(Number(e.target.value))}
-                className="rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 {MONTHS.map((m) => (
                   <option key={m.value} value={m.value}>{m.label}</option>
@@ -141,7 +144,7 @@ export default function ReportsPage() {
               <select
                 value={year}
                 onChange={(e) => setYear(Number(e.target.value))}
-                className="rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 {Array.from({ length: 12 }, (_, i) => 2024 + i).map((y) => (
                   <option key={y} value={y}>{y}</option>
@@ -160,17 +163,18 @@ export default function ReportsPage() {
         {EXCEL_TYPES.map((et) => (
           <div
             key={et.key}
-            className={`rounded-lg border p-5 flex flex-col gap-3 ${et.bg}`}
+            className="rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6 flex flex-col gap-3"
           >
             <div className="flex items-center gap-2">
-              <FileSpreadsheet className={`h-5 w-5 ${et.color}`} />
-              <span className={`font-semibold text-sm ${et.color}`}>{et.label}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FCE9DF] text-[#C24E33]">
+                <FileSpreadsheet className="h-5 w-5" />
+              </span>
+              <span className="font-bold text-[17px] text-[#34201A]">{et.label}</span>
             </div>
-            <p className="text-xs text-muted-foreground flex-1">{et.description}</p>
+            <p className="text-[13px] text-[#6E5A50] flex-1">{et.description}</p>
             <Button
-              size="sm"
               variant="outline"
-              className="w-full"
+              className="w-full h-10"
               disabled={loading !== null}
               onClick={() => downloadExcel(et.key)}
             >
@@ -206,7 +210,7 @@ export default function ReportsPage() {
             <Button
               onClick={downloadAll}
               disabled={loading !== null}
-              className="bg-amber-700 hover:bg-amber-800 text-white"
+              className="h-[42px] px-[18px] bg-[#E2654A] hover:bg-[#C24E33] text-white"
             >
               {loading === "ZIP" ? (
                 <span className="flex items-center gap-2">

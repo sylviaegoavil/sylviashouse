@@ -1,5 +1,6 @@
 "use client";
 
+import { previousMonth } from "@/lib/utils";
 import React, { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -7,7 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 
 const CURRENT_YEAR = new Date().getFullYear();
-const CURRENT_MONTH = new Date().getMonth() + 1;
+// Default month = previous month (shared helper; Jan → Dec of the previous year)
+const DEFAULT_PERIOD = previousMonth();
+const DEFAULT_YEAR = Number(DEFAULT_PERIOD.slice(0, 4));
+const DEFAULT_MONTH = Number(DEFAULT_PERIOD.slice(5, 7));
 
 const MONTHS = [
   { value: 1, label: "Enero" }, { value: 2, label: "Febrero" },
@@ -57,8 +61,8 @@ interface WorkerErrorCount {
 }
 
 export default function ErrorReportPage() {
-  const [month, setMonth] = useState(CURRENT_MONTH);
-  const [year, setYear] = useState(CURRENT_YEAR);
+  const [month, setMonth] = useState(DEFAULT_MONTH);
+  const [year, setYear] = useState(DEFAULT_YEAR);
   const [ranking, setRanking] = useState<WorkerErrorCount[]>([]);
   const [selected, setSelected] = useState<WorkerErrorCount | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,21 +113,21 @@ export default function ErrorReportPage() {
   }, [month, year]);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Reporte de Errores</h1>
-        <p className="text-muted-foreground">Trabajadores con más errores de pedido en el mes.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Trabajadores con más errores de pedido en el mes.</p>
       </div>
 
       {/* Filter */}
       <Card className="mb-6">
         <CardContent className="pt-4 pb-4 flex gap-4 flex-wrap">
           <select value={month} onChange={(e) => setMonth(Number(e.target.value))}
-            className="rounded border border-input px-3 py-2 text-sm">
+            className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm font-semibold">
             {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
           </select>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))}
-            className="rounded border border-input px-3 py-2 text-sm">
+            className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm font-semibold">
             {[CURRENT_YEAR - 1, CURRENT_YEAR].map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </CardContent>
@@ -138,13 +142,13 @@ export default function ErrorReportPage() {
           {ranking.map((entry, idx) => (
             <Card
               key={entry.workerId ?? idx}
-              className={`cursor-pointer transition-shadow hover:shadow-md ${selected === entry ? "ring-2 ring-amber-600" : ""}`}
+              className={`cursor-pointer transition-shadow hover:shadow-md ${selected === entry ? "ring-2 ring-[#C24E33]" : ""}`}
               onClick={() => setSelected(selected === entry ? null : entry)}
             >
               <CardContent className="pt-4 pb-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-3">
-                    <span className="text-2xl font-bold text-amber-700 w-8 text-center">#{idx + 1}</span>
+                    <span className="w-10 text-center text-[26px] text-[#C24E33] font-serif">#{idx + 1}</span>
                     <div>
                       <p className="font-semibold">{entry.workerName}</p>
                       <p className="text-xs text-muted-foreground">
@@ -153,8 +157,8 @@ export default function ErrorReportPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-orange-500" />
-                    <span className="font-bold text-orange-600 text-lg">{entry.count}</span>
+                    <AlertTriangle className="h-4 w-4 text-[#E2B566]" />
+                    <span className="font-bold text-[#B4472F] text-lg tabular-nums">{entry.count}</span>
                     <span className="text-sm text-muted-foreground">errores</span>
                   </div>
                 </div>
@@ -162,7 +166,7 @@ export default function ErrorReportPage() {
                 {selected === entry && (
                   <div className="mt-4 border-t pt-3 space-y-2">
                     {entry.errors.map((e, i) => (
-                      <div key={i} className="rounded-md bg-muted/30 p-2 text-xs">
+                      <div key={i} className="rounded-xl bg-[#FBF6F0] p-3 text-xs">
                         <div className="flex items-center gap-2 mb-1">
                           <span className={`rounded px-1.5 py-0.5 font-medium ${ERROR_TYPE_COLOR[e.error_type] || "bg-gray-100"}`}>
                             {ERROR_TYPE_LABELS[e.error_type] || e.error_type}

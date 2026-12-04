@@ -169,10 +169,10 @@ export default function ClientesPage() {
   if (authLoading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Clientes</h1>
-        <p className="text-muted-foreground mt-1">Caché de clientes para autocompletado en cotizaciones.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Caché de clientes para autocompletado en cotizaciones.</p>
       </div>
 
       {/* Toolbar */}
@@ -183,7 +183,7 @@ export default function ClientesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por RUC o razón social..."
-            className="w-full rounded-md border border-input pl-9 pr-3 py-2 text-sm"
+            className="w-full rounded-[10px] border border-input pl-9 pr-3 py-2 text-sm"
           />
         </div>
         {search && (
@@ -216,43 +216,43 @@ export default function ClientesPage() {
                 <label className="text-xs font-medium">RUC *</label>
                 <input value={form.ruc} onChange={(e) => setFormField("ruc", e.target.value)}
                   maxLength={11} placeholder="20100047218"
-                  className="rounded-md border border-input px-3 py-2 text-sm font-mono" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm font-mono" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium">Razón Social *</label>
                 <input value={form.business_name} onChange={(e) => setFormField("business_name", e.target.value)}
                   placeholder="Empresa S.A.C."
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <label className="text-xs font-medium">Dirección</label>
                 <input value={form.address ?? ""} onChange={(e) => setFormField("address", e.target.value)}
                   placeholder="Av. Principal 123, Lima"
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium">Contacto / Atención</label>
                 <input value={form.attention ?? ""} onChange={(e) => setFormField("attention", e.target.value)}
                   placeholder="Juan Pérez"
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium">Teléfono</label>
                 <input value={form.phone ?? ""} onChange={(e) => setFormField("phone", e.target.value)}
                   placeholder="987654321"
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium">Email</label>
                 <input value={form.email ?? ""} onChange={(e) => setFormField("email", e.target.value)}
                   type="email" placeholder="contacto@empresa.com"
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium">Referencia habitual</label>
                 <input value={form.reference ?? ""} onChange={(e) => setFormField("reference", e.target.value)}
                   placeholder="Evento, proyecto..."
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
             </div>
             <div className="flex gap-2 justify-end mt-4">
@@ -379,7 +379,7 @@ export default function ClientesPage() {
       {/* Delete confirm modal */}
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-700">
               <Trash2 className="h-4 w-4" /> Eliminar cliente
             </h2>

@@ -138,10 +138,10 @@ export default function ManualOrdersPage() {
   if (loading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight mb-1">Pedidos Manuales</h1>
-        <p className="text-muted-foreground">Registra pedidos individuales que no llegaron por WhatsApp.</p>
+        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Registra pedidos individuales que no llegaron por WhatsApp.</p>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
@@ -219,7 +219,7 @@ export default function ManualOrdersPage() {
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Grupo</label>
               <select value={selGroup} onChange={(e) => { setSelGroup(e.target.value); setSelWorker(""); }}
-                className="rounded-md border border-input px-3 py-2 text-sm">
+                className="rounded-[10px] border border-input px-3 py-2 text-sm">
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </div>
@@ -233,14 +233,14 @@ export default function ManualOrdersPage() {
                     placeholder="Nombre o DNI..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="rounded-md border border-input px-3 py-2 text-sm"
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <label className="text-sm font-medium">Trabajador</label>
                   <select value={selWorker} onChange={(e) => setSelWorker(e.target.value)}
-                    className="rounded-md border border-input px-3 py-2 text-sm h-32">
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm h-32">
                     <option value="">Seleccionar...</option>
                     {filteredWorkers.map((w) => (
                       <option key={w.id} value={w.id}>{w.full_name} — {w.doc_number}</option>
@@ -260,7 +260,7 @@ export default function ManualOrdersPage() {
                   max={99}
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="rounded-md border border-input px-3 py-2 text-sm w-24"
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm w-24"
                 />
               </div>
             )}
@@ -268,14 +268,14 @@ export default function ManualOrdersPage() {
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Fecha</label>
               <input type="date" value={selDate} onChange={(e) => setSelDate(e.target.value)}
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
 
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Notas (opcional)</label>
               <input value={notes} onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ej. pedido tarde, reposición, etc."
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
 
             <Button onClick={saveOrder} disabled={saving} className="w-full bg-amber-700 hover:bg-amber-800 text-white">

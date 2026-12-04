@@ -156,11 +156,11 @@ export default function ConfiguracionPage() {
   if (loading || fetching) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 space-y-6">
+    <div className="mx-auto max-w-[880px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24 space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Configuración del emisor</h1>
-          <p className="text-muted-foreground mt-1">Datos de Sylvia&apos;s House para encabezados de cotizaciones.</p>
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">Datos de Sylvia&apos;s House para encabezados de cotizaciones.</p>
         </div>
         <Button onClick={save} disabled={saving} className="bg-amber-700 hover:bg-amber-800 text-white">
           <Save className="h-4 w-4 mr-2" />
@@ -177,13 +177,13 @@ export default function ConfiguracionPage() {
               <label className="text-sm font-medium">Razón social *</label>
               <input value={form.company_name} onChange={(e) => set("company_name", e.target.value)}
                 placeholder="EGOAVIL MALDONADO SYLVIA LORENA"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Nombre comercial</label>
               <input value={form.trade_name} onChange={(e) => set("trade_name", e.target.value)}
                 placeholder="SYLVIA HOUSE"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -191,33 +191,33 @@ export default function ConfiguracionPage() {
               <label className="text-sm font-medium">RUC *</label>
               <input value={form.ruc} onChange={(e) => set("ruc", e.target.value)}
                 placeholder="10062514898" maxLength={11}
-                className="rounded-md border border-input px-3 py-2 text-sm font-mono" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm font-mono" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Distrito</label>
               <input value={form.district} onChange={(e) => set("district", e.target.value)}
                 placeholder="San Borja"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium">Dirección</label>
             <input value={form.address} onChange={(e) => set("address", e.target.value)}
               placeholder="Av. ..."
-              className="rounded-md border border-input px-3 py-2 text-sm" />
+              className="rounded-[10px] border border-input px-3 py-2 text-sm" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Teléfono</label>
               <input value={form.phone} onChange={(e) => set("phone", e.target.value)}
                 placeholder="986381354"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Correo</label>
               <input type="email" value={form.email} onChange={(e) => set("email", e.target.value)}
                 placeholder="sylvia.egoavil@outlook.com"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
           </div>
         </CardContent>
@@ -232,19 +232,19 @@ export default function ConfiguracionPage() {
               <label className="text-sm font-medium">Nombre</label>
               <input value={form.advisor_name} onChange={(e) => set("advisor_name", e.target.value)}
                 placeholder="Sylvia Egoavil"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Cargo</label>
               <input value={form.advisor_role} onChange={(e) => set("advisor_role", e.target.value)}
                 placeholder="Gerente"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium">Teléfono</label>
               <input value={form.advisor_phone} onChange={(e) => set("advisor_phone", e.target.value)}
                 placeholder="986381354"
-                className="rounded-md border border-input px-3 py-2 text-sm" />
+                className="rounded-[10px] border border-input px-3 py-2 text-sm" />
             </div>
           </div>
         </CardContent>
@@ -269,24 +269,24 @@ export default function ConfiguracionPage() {
                   <label className="text-xs font-medium">Banco</label>
                   <input value={acc.banco} onChange={(e) => updateAccount(i, "banco", e.target.value)}
                     placeholder="BBVA"
-                    className="rounded border border-input px-2 py-1.5 text-sm" />
+                    className="rounded-[10px] border border-input px-2 py-1.5 text-sm" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Cuenta</label>
                   <input value={acc.cuenta} onChange={(e) => updateAccount(i, "cuenta", e.target.value)}
                     placeholder="0011-0933-..."
-                    className="rounded border border-input px-2 py-1.5 text-sm font-mono" />
+                    className="rounded-[10px] border border-input px-2 py-1.5 text-sm font-mono" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">CCI</label>
                   <input value={acc.cci} onChange={(e) => updateAccount(i, "cci", e.target.value)}
                     placeholder="011-933-..."
-                    className="rounded border border-input px-2 py-1.5 text-sm font-mono" />
+                    className="rounded-[10px] border border-input px-2 py-1.5 text-sm font-mono" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Moneda</label>
                   <select value={acc.moneda} onChange={(e) => updateAccount(i, "moneda", e.target.value)}
-                    className="rounded border border-input px-2 py-1.5 text-sm">
+                    className="rounded-[10px] border border-input px-2 py-1.5 text-sm">
                     <option value="PEN">PEN</option>
                     <option value="USD">USD</option>
                   </select>
@@ -311,7 +311,7 @@ export default function ConfiguracionPage() {
           )}
           <div>
             <label className="block text-sm font-medium mb-2">Subir logo (PNG, JPG, SVG)</label>
-            <label className="inline-flex items-center gap-2 cursor-pointer rounded-md border border-input px-3 py-2 text-sm hover:bg-muted transition-colors">
+            <label className="inline-flex items-center gap-2 cursor-pointer rounded-[10px] border border-input px-3 py-2 text-sm hover:bg-muted transition-colors">
               <Upload className="h-4 w-4" />
               {uploading ? "Subiendo..." : "Seleccionar archivo"}
               <input type="file" accept=".png,.jpg,.jpeg,.svg,.webp" className="hidden"

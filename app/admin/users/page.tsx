@@ -136,11 +136,11 @@ export default function UsersAdminPage() {
   if (profile?.role !== "super_admin") return null;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
+    <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold tracking-tight mb-1">Usuarios</h1>
-          <p className="text-muted-foreground">Gestiona los accesos al sistema.</p>
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">Gestiona los accesos al sistema.</p>
         </div>
         <Button onClick={() => setShowAdd(!showAdd)} className="bg-amber-700 hover:bg-amber-800 text-white">
           <Plus className="h-4 w-4 mr-2" /> Nuevo usuario
@@ -155,22 +155,22 @@ export default function UsersAdminPage() {
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium">Email *</label>
                 <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)}
-                  className="rounded border border-input px-3 py-2 text-sm" placeholder="usuario@empresa.com" />
+                  className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm" placeholder="usuario@empresa.com" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium">Nombre completo *</label>
                 <input value={newName} onChange={(e) => setNewName(e.target.value)}
-                  className="rounded border border-input px-3 py-2 text-sm" placeholder="JUAN PÉREZ" />
+                  className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm" placeholder="JUAN PÉREZ" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium">Contraseña *</label>
                 <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                  className="rounded border border-input px-3 py-2 text-sm" />
+                  className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium">Rol</label>
                 <select value={newRole} onChange={(e) => setNewRole(e.target.value)}
-                  className="rounded border border-input px-3 py-2 text-sm">
+                  className="h-10 rounded-[10px] border border-input bg-white px-3 text-sm">
                   <option value="super_admin">Super Admin</option>
                   <option value="client_admin">Admin Cliente</option>
                   <option value="readonly">Solo lectura</option>
@@ -213,12 +213,12 @@ export default function UsersAdminPage() {
                         <div className="flex flex-col gap-1">
                           <label className="text-xs font-medium">Nombre</label>
                           <input value={editName} onChange={(e) => setEditName(e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm" />
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm" />
                         </div>
                         <div className="flex flex-col gap-1">
                           <label className="text-xs font-medium">Rol</label>
                           <select value={editRole} onChange={(e) => setEditRole(e.target.value)}
-                            className="rounded border border-input px-2 py-1 text-sm">
+                            className="rounded-[10px] border border-input px-2 py-1 text-sm">
                             <option value="super_admin">Super Admin</option>
                             <option value="client_admin">Admin Cliente</option>
                             <option value="readonly">Solo lectura</option>
@@ -292,7 +292,7 @@ export default function UsersAdminPage() {
 
       {deleteTarget && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg border shadow-lg w-full max-w-sm p-6 space-y-4">
+          <div className="bg-card rounded-[20px] border border-[#EEE3D8] shadow-lg w-full max-w-sm p-6 space-y-4">
             <h2 className="font-semibold text-base flex items-center gap-2 text-red-700">
               <Trash2 className="h-4 w-4" /> Eliminar usuario
             </h2>

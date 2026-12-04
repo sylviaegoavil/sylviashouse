@@ -467,11 +467,11 @@ export default function CotizacionGeneradorPage() {
   if (authLoading) return <div className="p-8 text-center text-muted-foreground">Cargando...</div>;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-12 sm:pt-10 sm:pb-24">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Nueva cotización</h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1.5 text-[15px] text-[#6E5A50]">
             Nro. <span className="font-mono font-semibold text-amber-700">{quoteNumber}</span>
           </p>
         </div>
@@ -507,17 +507,17 @@ export default function CotizacionGeneradorPage() {
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Nro. cotización</label>
                   <input readOnly value={quoteNumber}
-                    className="rounded-md border border-input bg-muted px-3 py-2 text-sm font-mono text-muted-foreground" />
+                    className="rounded-[10px] border border-input bg-muted px-3 py-2 text-sm font-mono text-muted-foreground" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Fecha de emisión</label>
                   <input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)}
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Moneda</label>
                   <select value={currency} onChange={(e) => setCurrency(e.target.value)}
-                    className="rounded-md border border-input px-3 py-2 text-sm">
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm">
                     <option value="PEN">Soles (PEN)</option>
                     <option value="USD">Dólares (USD)</option>
                   </select>
@@ -542,7 +542,7 @@ export default function CotizacionGeneradorPage() {
                       onKeyDown={(e) => e.key === "Enter" && lookupRuc()}
                       onFocus={() => rucSuggestions.length > 0 && setShowRucDrop(true)}
                       placeholder="20100047218 o 12345678" maxLength={11}
-                      className="w-full rounded-md border border-input px-3 py-2 text-sm font-mono"
+                      className="w-full rounded-[10px] border border-input px-3 py-2 text-sm font-mono"
                     />
                     {showRucDrop && rucSuggestions.length > 0 && (
                       <ul className="absolute z-30 left-0 right-0 top-full mt-1 bg-background border border-border rounded-md shadow-md overflow-hidden max-h-52 overflow-y-auto">
@@ -589,7 +589,7 @@ export default function CotizacionGeneradorPage() {
                     onChange={(e) => onNameChange(e.target.value)}
                     onFocus={() => nameSuggestions.length > 0 && setShowNameDrop(true)}
                     placeholder="EMPRESA SAC o NOMBRE APELLIDO"
-                    className="w-full rounded-md border border-input px-3 py-2 text-sm"
+                    className="w-full rounded-[10px] border border-input px-3 py-2 text-sm"
                   />
                   {showNameDrop && nameSuggestions.length > 0 && (
                     <ul className="absolute z-30 left-0 right-0 top-full mt-1 bg-background border border-border rounded-md shadow-md overflow-hidden max-h-52 overflow-y-auto">
@@ -614,20 +614,20 @@ export default function CotizacionGeneradorPage() {
                 <label className="text-xs font-medium">Dirección</label>
                 <input value={clientAddress} onChange={(e) => setClientAddress(e.target.value)}
                   placeholder="Av. Principal 123, Lima"
-                  className="rounded-md border border-input px-3 py-2 text-sm" />
+                  className="rounded-[10px] border border-input px-3 py-2 text-sm" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Atención</label>
                   <input value={clientAttention} onChange={(e) => setClientAttention(e.target.value)}
                     placeholder="Nombre del contacto"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Teléfono</label>
                   <input value={clientPhone} onChange={(e) => setClientPhone(e.target.value)}
                     placeholder="987654321"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -635,13 +635,13 @@ export default function CotizacionGeneradorPage() {
                   <label className="text-xs font-medium">Email</label>
                   <input type="email" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)}
                     placeholder="contacto@empresa.com"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Referencia</label>
                   <input value={reference} onChange={(e) => setReference(e.target.value)}
                     placeholder="Ej. Cotización torta corporativa"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
               </div>
             </CardContent>
@@ -665,7 +665,7 @@ export default function CotizacionGeneradorPage() {
                     onChange={(e) => setProductSearch(e.target.value)}
                     onFocus={() => productSearch && setShowDropdown(true)}
                     placeholder="Buscar producto del catálogo..."
-                    className="w-full rounded-md border border-input pl-9 pr-3 py-2 text-sm"
+                    className="w-full rounded-[10px] border border-input pl-9 pr-3 py-2 text-sm"
                   />
                   {searchLoading && (
                     <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
@@ -779,7 +779,7 @@ export default function CotizacionGeneradorPage() {
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Forma de pago</label>
                   <select value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)}
-                    className="rounded-md border border-input px-3 py-2 text-sm">
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm">
                     {PAYMENT_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
                   </select>
                 </div>
@@ -787,7 +787,7 @@ export default function CotizacionGeneradorPage() {
                   <label className="text-xs font-medium">Tiempo de entrega</label>
                   <input value={deliveryTime} onChange={(e) => setDeliveryTime(e.target.value)}
                     placeholder="Ej. STOCK, 2 semanas"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -795,13 +795,13 @@ export default function CotizacionGeneradorPage() {
                   <label className="text-xs font-medium">Validez de oferta</label>
                   <input value={offerValidity} onChange={(e) => setOfferValidity(e.target.value)}
                     placeholder="Ej. 10 días"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
                 <div className="flex flex-col gap-1">
                   <label className="text-xs font-medium">Lugar de entrega</label>
                   <input value={deliveryPlace} onChange={(e) => setDeliveryPlace(e.target.value)}
                     placeholder="Ej. EN SUS ALMACENES DE LIMA"
-                    className="rounded-md border border-input px-3 py-2 text-sm" />
+                    className="rounded-[10px] border border-input px-3 py-2 text-sm" />
                 </div>
               </div>
             </CardContent>
