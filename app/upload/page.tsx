@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { FileUploader } from "@/components/FileUploader";
 import Link from "next/link";
 import { groupColor } from "@/lib/design-tokens";
+import { isSameLocalDay } from "@/lib/utils";
 import { UploadModeSelector } from "@/components/UploadModeSelector";
 import { ParsePreview, countDroppedByDiscardedRepeated } from "@/components/ParsePreview";
 import { DuplicateWarning } from "@/components/DuplicateWarning";
@@ -25,10 +26,6 @@ interface RecentUpload {
   lastUploadAt: string;
   count: number;
   truncated?: boolean;
-}
-
-function isSameLocalDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
 function formatTime(d: Date): string {

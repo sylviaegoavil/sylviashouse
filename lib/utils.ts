@@ -12,6 +12,11 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`
 }
 
+/** Same calendar day in local time ("cargado hoy" in Subir TXT and Inicio). */
+export function isSameLocalDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
 /** "YYYY-MM" of the month before `now` (default landing month for the grid and dashboard). */
 export function previousMonth(now: Date = new Date()): string {
   return shiftMonth(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, -1)
