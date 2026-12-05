@@ -9,6 +9,7 @@ import {
   Store, Menu, X, LogOut, User, Building2, UserCog, RefreshCcw, ChevronsUpDown, Receipt, UserCheck,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import { SiteFooter } from "./SiteFooter";
 import { C, FONT } from "@/lib/design-tokens";
 
 type Role = "readonly" | "client_admin" | "super_admin";
@@ -131,14 +132,24 @@ export function isPublicPath(pathname: string | null): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { profile, loading } = useAuth();
+  // The footer sits at the end of the content column: below the page on short
+  // screens, after the content on long ones, never under the sticky sidebar.
   if (isPublicPath(pathname)) {
-    return <main className="flex min-h-screen flex-1 flex-col">{children}</main>;
+    return (
+      <main className="flex min-h-screen flex-1 flex-col">
+        <div className="flex flex-1 flex-col">{children}</div>
+        <SiteFooter />
+      </main>
+    );
   }
   const withSidebar = !loading && !!profile;
   return (
     <div className={`flex min-h-screen flex-1 flex-col ${withSidebar ? "md:flex-row" : ""}`}>
       <Navbar />
-      <main className="flex-1 min-w-0">{children}</main>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <div className="flex-1">{children}</div>
+        <SiteFooter />
+      </main>
     </div>
   );
 }

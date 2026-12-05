@@ -3,9 +3,98 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Upload, Users, LayoutGrid, FileSpreadsheet, FileText, UserCog, ChevronRight, ArrowRight } from "lucide-react";
+import {
+  Upload, Users, LayoutGrid, FileSpreadsheet, FileText, UserCog, ChevronRight, ArrowRight,
+  CheckCircle2, Clock, TrendingUp, TrendingDown, Minus, Loader2,
+} from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
+import { groupColor } from "@/lib/design-tokens";
+import { isSameLocalDay, previousMonth, shiftMonth } from "@/lib/utils";
+import { productionDinnersByDay, sumProductionDinners } from "@/lib/production-dinners";
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from "recharts";
+
+interface HomeGroup {
+  id: string;
+  name: string;
+}
+
+/** Shape returned by GET /api/orders/recent-uploads (same endpoint as Subir TXT). */
+interface RecentUpload {
+  groupId: string;
+  lastUploadAt: string;
+  count: number;
+}
+
+interface MonthStats {
+  /** "YYYY-MM" shown on the card (previous month). */
+  month: string;
+  /** "YYYY-MM" it is compared against (the month before). */
+  compareMonth: string;
+  current: number;
+  previous: number;
+}
+
+const MONTHS_ES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** First and last day ("YYYY-MM-DD") of a "YYYY-MM" month. */
+function monthRange(month: string): [string, string] {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return [`${month}-01`, `${month}-${String(last).padStart(2, "0")}`];
+}
+
+/** "noviembre" from "2026-11". */
+function monthName(month: string): string {
+  return MONTHS_ES[Number(month.slice(5, 7)) - 1];
+}
+
+function formatTime(d: Date): string {
+  return d.toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit" });
+}
+
+interface DailyRations {
+  day: number;
+  value: number;
+}
+
+/** order_date of every `orders` row of the given groups between two dates (paged, 1000 per request). */
+async function orderDatesOf(groupIds: string[], from: string, to: string): Promise<string[]> {
+  if (groupIds.length === 0) return [];
+  const supabase = createBrowserSupabaseClient();
+  const PAGE = 1000;
+  const dates: string[] = [];
+  for (let start = 0; ; start += PAGE) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("order_date")
+      .in("group_id", groupIds)
+      .gte("order_date", from)
+      .lte("order_date", to)
+      .order("id", { ascending: true }) // stable order so pages don't skip/repeat rows
+      .range(start, start + PAGE - 1);
+    if (error) throw error;
+    for (const row of data ?? []) dates.push(row.order_date);
+    if (!data || data.length < PAGE) return dates;
+  }
+}
+
+/** Number of `orders` rows of the given groups between two dates (inclusive). */
+async function countOrders(groupIds: string[], from: string, to: string): Promise<number> {
+  if (groupIds.length === 0) return 0;
+  const supabase = createBrowserSupabaseClient();
+  const { count, error } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .in("group_id", groupIds)
+    .gte("order_date", from)
+    .lte("order_date", to);
+  if (error) throw error;
+  return count ?? 0;
+}
 
 interface NavCard {
   href: string;
@@ -95,6 +184,61 @@ export default function HomePage() {
   const isAdmin = role === "super_admin" || role === "client_admin";
   const cards = isAdmin ? ADMIN_CARDS : READONLY_CARDS;
 
+  const [groups, setGroups] = useState<HomeGroup[] | null>(null);
+  const [uploads, setUploads] = useState<RecentUpload[] | null>(null);
+  const [stats, setStats] = useState<MonthStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
+  const [daily, setDaily] = useState<DailyRations[] | null>(null);
+
+  // Groups of the selected client (same endpoint the grid and Subir TXT use).
+  useEffect(() => {
+    if (loading || !profile) return;
+    fetch("/api/groups")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setGroups(Array.isArray(data) ? data : []))
+      .catch(() => setGroups([]));
+  }, [loading, profile]);
+
+  // "Cargas de hoy" (admins only): reuses /api/orders/recent-uploads, read-only.
+  useEffect(() => {
+    if (loading || !isAdmin) return;
+    fetch("/api/orders/recent-uploads")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setUploads(Array.isArray(data) ? data : []))
+      .catch(() => setUploads([]));
+  }, [loading, isAdmin]);
+
+  // "Raciones del mes": the PREVIOUS month by default (same helper as the
+  // Dashboard and Reportes), full month vs. the full month before it.
+  // Counted like the Dashboard: every row in `orders` of the client's groups.
+  useEffect(() => {
+    if (!groups) return;
+    const ids = groups.map((g) => g.id);
+    const month = previousMonth();
+    const compareMonth = shiftMonth(month, -1);
+    // Raciones = orders + production dinners (manual product, see lib/production-dinners).
+    const supabase = createBrowserSupabaseClient();
+    const rations = (m: string) =>
+      Promise.all([countOrders(ids, ...monthRange(m)), sumProductionDinners(supabase, ids, ...monthRange(m))])
+        .then(([orders, dinners]) => orders + dinners);
+    Promise.all([rations(month), rations(compareMonth)])
+      .then(([current, previous]) => setStats({ month, compareMonth, current, previous }))
+      .catch(() => setStatsError(true));
+
+    // Area chart: raciones per day of the same month (orders + production dinners).
+    // Every day of the month is present; a day without data is 0.
+    const [from, to] = monthRange(month);
+    Promise.all([orderDatesOf(ids, from, to), productionDinnersByDay(supabase, ids, from, to)])
+      .then(([orderDates, dinners]) => {
+        const days = Number(to.slice(8, 10));
+        const perDay = Array.from({ length: days }, (_, i) => ({ day: i + 1, value: 0 }));
+        for (const d of orderDates) perDay[Number(d.slice(8, 10)) - 1].value += 1;
+        for (const [d, qty] of Object.entries(dinners)) perDay[Number(d.slice(8, 10)) - 1].value += qty;
+        setDaily(perDay);
+      })
+      .catch(() => setDaily(null));
+  }, [groups]);
+
   const now = new Date();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
@@ -154,47 +298,254 @@ export default function HomePage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        {/* Modules */}
-        <div className="rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6">
-          <h2 className="mb-3 text-[17px] font-bold">Accesos</h2>
-          {cards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.href}
-                href={card.href}
-                className="group flex items-center gap-3.5 border-t border-[#F3EAE1] py-3.5 hover:no-underline"
-              >
-                <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#FCE9DF] text-[#C24E33]">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold text-[#34201A]">{card.title}</span>
-                  <span className="block text-[13px] text-[#6E5A50]">{card.description}</span>
-                </span>
-                <ChevronRight className="h-[18px] w-[18px] shrink-0 text-[#B8A395] transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            );
-          })}
-        </div>
+        {/* Left: "Cargas de hoy" for admins; the access list for read-only users */}
+        {isAdmin ? (
+          <TodayUploadsPanel groups={groups} uploads={uploads} now={now} />
+        ) : (
+          <AccessList cards={cards} />
+        )}
 
-        {/* Dashboard card */}
-        <Link
-          href="/dashboard"
-          className="flex flex-col rounded-[20px] bg-[#2B1A14] p-6 text-[#FFF6EE] hover:no-underline hover:text-[#FFF6EE]"
-        >
-          <div className="text-[13px] text-[#D9C4B6]">Dashboard</div>
-          <div className="mt-1.5 text-[30px] leading-tight" style={{ fontFamily: "var(--font-young-serif), serif" }}>
-            Pedidos del mes
-          </div>
-          <p className="mt-2 text-[13px] text-[#E9DCD3]">
-            Avance de carga por grupo, pedidos por día y trabajadores sin actividad.
-          </p>
-          <div className="mt-auto flex items-center gap-1 pt-6 text-[13px] font-semibold">
-            Ver dashboard <ArrowRight className="h-4 w-4" />
-          </div>
-        </Link>
+        <MonthOrdersCard stats={stats} error={statsError} daily={daily} />
+      </div>
+
+      {isAdmin && <AccessList cards={cards} twoColumns />}
+    </div>
+  );
+}
+
+// ─── Blocks ──────────────────────────────────────────────────────────────────
+
+function AccessList({ cards, twoColumns = false }: { cards: NavCard[]; twoColumns?: boolean }) {
+  return (
+    <div className="rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6">
+      <h2 className="mb-3 text-[17px] font-bold">Accesos</h2>
+      <div className={twoColumns ? "grid gap-x-8 md:grid-cols-2" : ""}>
+        {cards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <Link
+              key={card.href}
+              href={card.href}
+              className="group flex items-center gap-3.5 border-t border-[#F3EAE1] py-3.5 hover:no-underline"
+            >
+              <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] bg-[#FCE9DF] text-[#C24E33]">
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-[#34201A]">{card.title}</span>
+                <span className="block text-[13px] text-[#6E5A50]">{card.description}</span>
+              </span>
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-[#B8A395] transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          );
+        })}
       </div>
     </div>
+  );
+}
+
+function TodayUploadsPanel({
+  groups,
+  uploads,
+  now,
+}: {
+  groups: HomeGroup[] | null;
+  uploads: RecentUpload[] | null;
+  now: Date;
+}) {
+  const ready = groups !== null && uploads !== null;
+  const byGroup = new Map((uploads ?? []).map((u) => [u.groupId, u]));
+  const rows = (groups ?? []).map((g) => {
+    const last = byGroup.get(g.id);
+    const lastDate = last ? new Date(last.lastUploadAt) : null;
+    const loadedToday = lastDate ? isSameLocalDay(lastDate, now) : false;
+    return { group: g, lastDate, loadedToday, count: last?.count ?? 0 };
+  });
+  const missing = rows.filter((r) => !r.loadedToday).length;
+
+  let subtitle: string;
+  if (!ready) subtitle = "Revisando cargas…";
+  else if (rows.length === 0) subtitle = "No hay grupos configurados.";
+  else if (missing === 0) subtitle = "Todos los grupos están cargados hoy.";
+  else subtitle = `Faltan ${missing} ${missing === 1 ? "grupo" : "grupos"} por cargar hoy`;
+
+  return (
+    <div className="rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-[17px] font-bold">Cargas de hoy</h2>
+          <p className={`mt-0.5 text-[13px] ${ready && missing > 0 ? "font-semibold text-[#A9412A]" : "text-[#6E5A50]"}`}>
+            {subtitle}
+          </p>
+        </div>
+        {ready && rows.length > 0 && (
+          <span className="text-[13px] text-[#6E5A50]">
+            {rows.length - missing} de {rows.length} grupos
+          </span>
+        )}
+      </div>
+
+      {!ready ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="h-5 w-5 animate-spin text-[#C24E33]" />
+        </div>
+      ) : (
+        rows.map(({ group, lastDate, loadedToday, count }) => (
+          <div key={group.id} className="flex items-center gap-3.5 border-t border-[#F3EAE1] py-3">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: groupColor(group.name) }} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold text-[#34201A]">{group.name}</span>
+              <span className="block text-[12.5px] text-[#8A7366]">
+                {loadedToday && lastDate
+                  ? `${formatTime(lastDate)} · ${count} ${count === 1 ? "pedido" : "pedidos"}`
+                  : lastDate
+                    ? `Última carga: ${lastDate.toLocaleDateString("es-PE", { day: "numeric", month: "short" })}`
+                    : "Sin cargas registradas"}
+              </span>
+            </span>
+            {loadedToday ? (
+              <span className="flex items-center gap-1.5 rounded-full bg-[#EAF4EA] px-2.5 py-1 text-[12px] font-semibold text-[#3F7A46]">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Cargado hoy
+              </span>
+            ) : (
+              <Link
+                href="/upload"
+                className="flex items-center gap-1.5 rounded-full bg-[#FCE9DF] px-2.5 py-1 text-[12px] font-semibold text-[#A9412A] hover:bg-[#F8DACB] hover:no-underline"
+              >
+                <Clock className="h-3.5 w-3.5" /> Falta
+              </Link>
+            )}
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+/**
+ * Area chart of raciones per day (single series: no legend, no grid, no Y axis).
+ * Y starts at 0 so a day without data drops to the baseline instead of being hidden.
+ * A subtle baseline with a few day ticks gives the X scale.
+ */
+function RationsChart({ data, month }: { data: DailyRations[]; month: string }) {
+  const lastDay = data.length;
+  const ticks = [1, 8, 15, 22, 29].filter((d) => d <= lastDay);
+  return (
+    <div className="mt-5 min-w-0">
+      <div className="mb-2 text-[12px] text-[#D9C4B6]">Raciones por día</div>
+      <div className="h-[180px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: 6 }}>
+            <defs>
+              <linearGradient id="rationsFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#F3D9C6" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#F3D9C6" stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+            <XAxis
+              dataKey="day"
+              ticks={ticks}
+              interval={0}
+              axisLine={{ stroke: "#5A4237" }}
+              tickLine={false}
+              tick={{ fill: "#A8958A", fontSize: 11 }}
+              tickMargin={6}
+              height={22}
+            />
+            <YAxis hide domain={[0, "dataMax"]} />
+            <Tooltip
+              cursor={{ stroke: "#8A7366", strokeWidth: 1 }}
+              isAnimationActive={false}
+              content={({ active, payload }) => {
+                if (!active || !payload?.length) return null;
+                const p = payload[0].payload as DailyRations;
+                return (
+                  <div className="rounded-lg bg-[#FFF6EE] px-2.5 py-1.5 text-[12px] text-[#34201A] shadow-md">
+                    <span className="font-semibold">{p.day} {monthName(month).slice(0, 3)}</span>
+                    {" · "}
+                    {p.value.toLocaleString("es-PE")} raciones
+                  </div>
+                );
+              }}
+            />
+            <Area
+              type="monotone"
+              dataKey="value"
+              stroke="#F3D9C6"
+              strokeWidth={2}
+              fill="url(#rationsFill)"
+              dot={false}
+              activeDot={{ r: 4, fill: "#FFF6EE", stroke: "#2B1A14", strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function MonthOrdersCard({
+  stats,
+  error,
+  daily,
+}: {
+  stats: MonthStats | null;
+  error: boolean;
+  daily: DailyRations[] | null;
+}) {
+  let pct: number | null = null;
+  if (stats && stats.previous > 0) pct = ((stats.current - stats.previous) / stats.previous) * 100;
+  // One decimal, same as the Dashboard KPI (toFixed(1)), so both show the same value.
+  const pctText = pct === null ? null : pct.toFixed(1);
+  const rounded = pctText === null ? null : parseFloat(pctText);
+  const TrendIcon = rounded === null || rounded === 0 ? Minus : rounded > 0 ? TrendingUp : TrendingDown;
+  const trendColor = rounded === null || rounded === 0 ? "#D9C4B6" : rounded > 0 ? "#9FD6A5" : "#F4A58F";
+
+  return (
+    <Link
+      href="/dashboard"
+      className="flex flex-col rounded-[20px] bg-[#2B1A14] p-6 text-[#FFF6EE] hover:no-underline hover:text-[#FFF6EE]"
+    >
+      <div className="text-[13px] text-[#D9C4B6]">Raciones del mes</div>
+
+      {error ? (
+        <p className="mt-3 text-[14px] text-[#E9DCD3]">No se pudo cargar el conteo de raciones.</p>
+      ) : !stats ? (
+        <Loader2 className="mt-4 h-6 w-6 animate-spin text-[#D9C4B6]" />
+      ) : (
+        <>
+          <div
+            className="mt-1.5 text-[52px] leading-none tabular-nums"
+            style={{ fontFamily: "var(--font-young-serif), serif" }}
+          >
+            {stats.current.toLocaleString("es-PE")}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
+            <span className="font-semibold text-[#FFF6EE] first-letter:uppercase">
+              {monthName(stats.month)} {stats.month.slice(0, 4)}
+            </span>
+            <span className="text-[#8A7366]">·</span>
+            <span className="flex items-center gap-1.5 font-semibold" style={{ color: trendColor }}>
+              <TrendIcon className="h-4 w-4" />
+              {rounded === null
+                ? `Sin datos de ${monthName(stats.compareMonth)}`
+                : `${rounded >= 0 ? "+" : ""}${pctText}% vs. ${monthName(stats.compareMonth)}`}
+            </span>
+          </div>
+          {stats.previous > 0 && (
+            <p className="mt-1 text-[12.5px] text-[#D9C4B6]">
+              {monthName(stats.compareMonth).replace(/^./, (c) => c.toUpperCase())} {stats.compareMonth.slice(0, 4)}:{" "}
+              {stats.previous.toLocaleString("es-PE")} raciones
+            </p>
+          )}
+          {daily && <RationsChart data={daily} month={stats.month} />}
+        </>
+      )}
+
+      <div className="mt-auto flex items-center gap-1 pt-6 text-[13px] font-semibold">
+        Ver dashboard <ArrowRight className="h-4 w-4" />
+      </div>
+    </Link>
   );
 }
