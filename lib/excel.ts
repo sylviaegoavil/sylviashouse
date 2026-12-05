@@ -151,14 +151,15 @@ function addBrandHeader(
   const rightFrom = Math.max(titleCol + 1, lastCol - 9);
 
   ws.addRow([]).height = 8;                       // 1
-  const r2 = ws.addRow([]); r2.height = 34;       // 2
-  const r3 = ws.addRow([]); r3.height = 16;       // 3
+  const r2 = ws.addRow([]); r2.height = 54;       // 2
+  const r3 = ws.addRow([]); r3.height = 22;       // 3
   const r4 = ws.addRow([]); r4.height = 6;        // 4
   ws.addRow([]).height = 10;                      // 5
 
   if (brand.logoImageId !== undefined && wb) {
-    // Fills rows 1–4 (≈85px) and ends just above the coral rule; width keeps the PNG's ratio.
-    const logoHeight = 80;
+    // Fills rows 1–4 (≈120px) and ends just above the coral rule; width keeps the PNG's ratio
+    // (≈106px, fits in B+C of the detail sheets before the NOMBRES column where the title starts).
+    const logoHeight = 108;
     ws.addImage(brand.logoImageId, {
       tl: { col: firstCol - 1 + 0.15, row: 0.2 },
       ext: { width: Math.round((logoHeight * EXCEL_LOGO_SIZE.width) / EXCEL_LOGO_SIZE.height), height: logoHeight },
@@ -686,7 +687,9 @@ function buildConsolidadoSheet(
   fc.value = "Montos en soles (PEN). Las celdas son números: puedes sumarlas y filtrarlas.";
   fc.font = { italic: true, size: 8, color: { argb: COLORS.muted } };
 
-  setupSheetView(ws, COL_CONCEPT, 7, COL_TOTAL + 1);
+  // Only the header rows are frozen: a frozen CONCEPTO column made Excel draw a
+  // pane divider down column B. The whole month already fits on screen.
+  setupSheetView(ws, 0, 7, COL_TOTAL + 1);
 }
 
 function range([from, to]: readonly [number, number]): number[] {
