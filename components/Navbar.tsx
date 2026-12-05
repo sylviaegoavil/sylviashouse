@@ -7,6 +7,7 @@ import {
   Upload, Users, LayoutGrid, BarChart2, Package, Home, AlertTriangle, ArrowLeftRight,
   DollarSign, FileSpreadsheet, ClipboardList, History, FilePlus2, BookOpen, Tag, BadgeCheck,
   Store, Menu, X, LogOut, User, Building2, UserCog, RefreshCcw, ChevronsUpDown, Receipt, UserCheck,
+  CalendarClock, BellRing,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { SiteFooter } from "./SiteFooter";
@@ -67,6 +68,14 @@ const SECTIONS: NavSection[] = [
       { href: "/cotizaciones/productos", label: "Catálogo", icon: BookOpen, minRole: "client_admin" },
       { href: "/cotizaciones/marcas", label: "Marcas", icon: Tag, minRole: "client_admin" },
       { href: "/cotizaciones/configuracion", label: "Emisor", icon: BadgeCheck, minRole: "super_admin" },
+    ],
+  },
+  {
+    // Company staff documents (not the client workers). Admins only.
+    title: "Documentos",
+    items: [
+      { href: "/vigencias", label: "Vigencias", icon: CalendarClock, adminOnly: true },
+      { href: "/vigencias/alertas", label: "Alertas por correo", icon: BellRing, adminOnly: true },
     ],
   },
   {
