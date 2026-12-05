@@ -37,6 +37,9 @@ export const DEFAULT_ALERTAS: AlertasConfig = {
   resumen_semanal: true,
 };
 
+/** Recipient used when none are configured in "Alertas por correo". */
+export const FALLBACK_RECIPIENT = "sylvia.egoavil@outlook.com";
+
 /** Chips offered on "Alertas por correo". */
 export const DIAS_AVISO_OPCIONES = [90, 60, 30, 15, 7, 1];
 

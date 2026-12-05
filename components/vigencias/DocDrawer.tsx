@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BellRing, CalendarClock, CalendarX2, Loader2, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  BUCKETS, COMPANIA_SUGERENCIAS, TIPO_SUGERENCIAS, addDays, diffDays, fmtLong, fmtShort, isoDate, parseDate,
+  BUCKETS, COMPANIA_SUGERENCIAS, FALLBACK_RECIPIENT, TIPO_SUGERENCIAS, addDays, diffDays, fmtLong, fmtShort, isoDate, parseDate,
   type AlertasConfig, type DocView, type Documento,
 } from "@/lib/documentos";
 import { DocIcon, inputCls, mono, sectionLabelCls, serif } from "./shared";
@@ -209,8 +209,7 @@ function Detail({
           )}
         </div>
         <div className="text-[12px] [overflow-wrap:anywhere] text-[#8A7366]">
-          {cfg.destinatarios.length ? `Se enviarán a ${cfg.destinatarios.join(", ")}` : "Aún no hay destinatarios configurados"}
-          {" · "}el envío automático se activa en la siguiente fase.
+          Se envían cada mañana a {(cfg.destinatarios.length ? cfg.destinatarios : [FALLBACK_RECIPIENT]).join(", ")}.
         </div>
       </div>
 
