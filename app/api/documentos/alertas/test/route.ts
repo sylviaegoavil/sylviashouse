@@ -39,7 +39,7 @@ export async function POST() {
       .slice(0, 5)
       .map((doc) => ({ doc, reason: "threshold" as const }));
   }
-  const email = buildEmail(items, { kind: "daily", today, test: true });
+  const email = buildEmail(items, { kind: "daily", today, cfg, test: true });
 
   try {
     const { id } = await sendMail({ to, ...email });

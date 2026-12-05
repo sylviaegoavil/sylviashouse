@@ -58,11 +58,11 @@ export async function GET(request: Request) {
 
     // No empty emails.
     if (daily.length > 0 && !dry) {
-      const { id } = await sendMail({ to, ...buildEmail(daily, { kind: "daily", today }) });
+      const { id } = await sendMail({ to, ...buildEmail(daily, { kind: "daily", today, cfg }) });
       result.daily = { ...result.daily, sent: true, id };
     }
     if (weekly.length > 0 && !dry) {
-      const { id } = await sendMail({ to, ...buildEmail(weekly, { kind: "weekly", today }) });
+      const { id } = await sendMail({ to, ...buildEmail(weekly, { kind: "weekly", today, cfg }) });
       result.weekly = { ...result.weekly, sent: true, id };
     }
 
