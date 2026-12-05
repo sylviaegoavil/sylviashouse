@@ -5,7 +5,7 @@ import { Info, Loader2, MailX, Send, ShieldAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthProvider";
 import {
-  BUCKETS, DEFAULT_ALERTAS, DIAS_AVISO_OPCIONES, startOfToday, toView,
+  BUCKETS, DEFAULT_ALERTAS, DIAS_AVISO_OPCIONES, FALLBACK_RECIPIENT, startOfToday, toView,
   type AlertasConfig, type Documento, type RecordatorioVencido,
 } from "@/lib/documentos";
 import { Segmented, sectionLabelCls, serif } from "@/components/vigencias/shared";
@@ -30,6 +30,7 @@ export default function AlertasPage() {
   const [mailIn, setMailIn] = useState("");
   const [saving, setSaving] = useState(false);
   const [missingTable, setMissingTable] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => {
     if (authLoading || !isAdmin) return;
@@ -64,6 +65,7 @@ export default function AlertasPage() {
   }
 
   const dirty = JSON.stringify(cfg) !== JSON.stringify(saved);
+  const recipients = cfg.destinatarios.length ? cfg.destinatarios : [FALLBACK_RECIPIENT];
   const days = [...cfg.dias_aviso].sort((a, b) => b - a);
   const summary = days.length ? `Avisos a ${days.join(", ")} días y el día del vencimiento` : "Solo el día del vencimiento";
 
@@ -75,6 +77,22 @@ export default function AlertasPage() {
   };
   const toggleDay = (n: number) =>
     setCfg({ ...cfg, dias_aviso: cfg.dias_aviso.includes(n) ? cfg.dias_aviso.filter((x) => x !== n) : [...cfg.dias_aviso, n] });
+
+  // Real test email through Resend, to the saved recipients (or the fallback).
+  const sendTest = async () => {
+    setTesting(true);
+    try {
+      const res = await fetch("/api/documentos/alertas/test", { method: "POST" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) { toast.error(body?.error ?? `Error ${res.status}`); return; }
+      const n = body.to?.length ?? 0;
+      toast.success(`Correo de prueba enviado a ${n} ${n === 1 ? "destinatario" : "destinatarios"}`);
+    } catch {
+      toast.error("Error de conexión");
+    } finally {
+      setTesting(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -114,11 +132,12 @@ export default function AlertasPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            disabled
-            title="El envío de correos se activa en la siguiente fase"
-            className="flex h-10 cursor-not-allowed items-center gap-2 rounded-xl border border-[#E2D3C5] bg-[#FFFDFB] px-4 text-[14px] font-semibold text-[#A8958A]"
+            onClick={sendTest}
+            disabled={testing || missingTable || dirty}
+            title={dirty ? "Guarda la configuración antes de enviar la prueba" : `Se envía a ${recipients.join(", ")}`}
+            className="flex h-10 items-center gap-2 rounded-xl border border-[#E2D3C5] bg-[#FFFDFB] px-4 text-[14px] font-semibold text-[#34201A] hover:bg-[#FBF2EA] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Send className="h-[19px] w-[19px]" /> Enviar correo de prueba
+            {testing ? <Loader2 className="h-[19px] w-[19px] animate-spin" /> : <Send className="h-[19px] w-[19px]" />} Enviar correo de prueba
           </button>
           <button
             type="button"
@@ -135,7 +154,7 @@ export default function AlertasPage() {
         <Info className="mt-px h-[18px] w-[18px] shrink-0 text-[#9C887C]" />
         {missingTable
           ? "Falta crear la tabla de configuración: corre supabase-documentos.sql en Supabase para poder guardar."
-          : "Por ahora solo se guarda la configuración. El envío automático de correos se activa en la siguiente fase."}
+          : `El aviso diario se envía cada mañana (8:00 a. m. aprox., hora de Perú) solo si ese día hay documentos que avisar. Destinatarios: ${recipients.join(", ")}${cfg.destinatarios.length ? "" : " (por defecto, mientras no agregues otros)"}.`}
       </div>
 
       <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))]">
@@ -147,7 +166,7 @@ export default function AlertasPage() {
               <div className="mt-0.5 text-[13px] text-[#8A7366]">Reciben los avisos de todos los documentos.</div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {cfg.destinatarios.length === 0 && <span className="text-[13px] text-[#A8958A]">Aún no hay destinatarios.</span>}
+              {cfg.destinatarios.length === 0 && <span className="text-[13px] text-[#A8958A]">Aún no hay destinatarios: se envía a {FALLBACK_RECIPIENT}.</span>}
               {cfg.destinatarios.map((m) => (
                 <span key={m} className="flex h-8 items-center gap-1.5 rounded-full bg-[#F4ECE4] pr-1.5 pl-3 text-[13px] text-[#34201A]">
                   {m}
@@ -230,7 +249,7 @@ export default function AlertasPage() {
             <div className="px-5 pt-[18px] pb-3 text-[15px] font-bold">Últimos envíos</div>
             <div className="flex items-center gap-3 border-t border-[#F3EAE1] px-5 py-4 text-[13px] text-[#8A7366]">
               <MailX className="h-[18px] w-[18px] shrink-0" />
-              Aún no se ha enviado ningún correo. El historial aparecerá aquí cuando se active el envío.
+              Los envíos (diarios, semanales y de prueba) quedan registrados en el panel de Resend.
             </div>
           </div>
         </div>
@@ -241,7 +260,7 @@ export default function AlertasPage() {
           <div className="overflow-hidden rounded-[20px] border border-[#EEE3D8] bg-white shadow-[0_20px_50px_-30px_rgba(43,26,20,0.4)]">
             <div className="flex flex-col gap-1 border-b border-[#F3EAE1] px-[22px] py-4 text-[13px] text-[#6E5A50]">
               <div><span className="text-[#8A7366]">De:</span> Sylvia&apos;s House</div>
-              <div className="[overflow-wrap:anywhere]"><span className="text-[#8A7366]">Para:</span> {cfg.destinatarios.length ? cfg.destinatarios.join(", ") : "Sin destinatarios"}</div>
+              <div className="[overflow-wrap:anywhere]"><span className="text-[#8A7366]">Para:</span> {recipients.join(", ")}</div>
               <div className="mt-1.5 text-[16px] font-bold text-[#34201A]">{subject}</div>
             </div>
             <div className="flex flex-col gap-4 bg-[#FBF6F0] p-[22px]">

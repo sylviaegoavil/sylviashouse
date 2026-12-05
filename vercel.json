@@ -3,6 +3,10 @@
     {
       "path": "/api/keep-alive",
       "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/vigencias",
+      "schedule": "0 13 * * *"
     }
   ]
 }
