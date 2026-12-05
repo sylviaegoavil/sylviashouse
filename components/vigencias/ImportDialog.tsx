@@ -55,7 +55,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
           ) : (
             <>
               <p className="m-0 text-[13px] text-[#6E5A50]">
-                Columnas: <strong>TIPO DE SEGURO, ASEGURADO, DNI/C.E., INICIO VIGENCIA, FIN VIGENCIA</strong> (y opcional PÓLIZA / PLACA).
+                Columnas: <strong>TIPO DE SEGURO, ASEGURADO, DNI/C.E., INICIO VIGENCIA, FIN VIGENCIA</strong> y opcionales <strong>COMPAÑÍA DE SEGUROS</strong> y <strong>N° PÓLIZA / N° CONTRATO</strong> (“NA” o vacío se guarda vacío).
                 Los días por vencer y el status del Excel se ignoran: se recalculan solos.
               </p>
               <FileUploader
@@ -78,13 +78,15 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
 
                   {preview.nuevos.length > 0 && (
                     <div className="max-h-[300px] overflow-auto rounded-[14px] border border-[#EEE3D8]">
-                      <table className="w-full min-w-[620px] border-collapse text-[13px]">
+                      <table className="w-full min-w-[860px] border-collapse text-[13px]">
                         <thead className="sticky top-0 bg-[#FBF6F0] text-left text-[12px] text-[#8A7366]">
                           <tr>
                             <th className="px-3 py-2 font-semibold">Fila</th>
                             <th className="px-3 py-2 font-semibold">Tipo</th>
                             <th className="px-3 py-2 font-semibold">Asegurado</th>
                             <th className="px-3 py-2 font-semibold">DNI</th>
+                            <th className="px-3 py-2 font-semibold">Compañía</th>
+                            <th className="px-3 py-2 font-semibold">N° póliza / contrato</th>
                             <th className="px-3 py-2 font-semibold">Inicio</th>
                             <th className="px-3 py-2 font-semibold">Fin</th>
                           </tr>
@@ -96,6 +98,8 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                               <td className="px-3 py-1.5">{tipoLabel(r.tipo_documento)}</td>
                               <td className="px-3 py-1.5">{r.asegurado}</td>
                               <td className="px-3 py-1.5" style={mono}>{r.dni}</td>
+                              <td className="px-3 py-1.5">{r.compania_seguro ?? "—"}</td>
+                              <td className="max-w-[180px] truncate px-3 py-1.5" style={mono} title={r.numero_poliza ?? undefined}>{r.numero_poliza ?? "—"}</td>
                               <td className="px-3 py-1.5 tabular-nums">{fmt(r.inicio_vigencia)}</td>
                               <td className="px-3 py-1.5 tabular-nums">{fmt(r.fin_vigencia)}</td>
                             </tr>

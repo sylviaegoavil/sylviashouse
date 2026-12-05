@@ -3,7 +3,7 @@ import { cleanDocumento } from "@/lib/documentos";
 import { requireDocumentosAdmin, dbError } from "@/lib/documentos-server";
 import { logAudit } from "@/lib/audit";
 
-const COLUMNS = "id, tipo_documento, asegurado, dni, referencia, inicio_vigencia, fin_vigencia, created_at, updated_at";
+const COLUMNS = "id, tipo_documento, asegurado, dni, compania_seguro, numero_poliza, inicio_vigencia, fin_vigencia, created_at, updated_at";
 
 /** GET /api/documentos — every document (admin only). */
 export async function GET() {

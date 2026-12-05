@@ -88,7 +88,7 @@ export default function VigenciasPage() {
   const filtered = useMemo(
     () => all.filter((d) =>
       (tipo === "all" || normalizeTipo(d.tipo_documento) === tipo) &&
-      (!query || `${d.asegurado} ${d.dni} ${d.referencia ?? ""} ${d.label} ${d.tipo_documento}`.toLowerCase().includes(query))
+      (!query || `${d.asegurado} ${d.dni} ${d.compania_seguro ?? ""} ${d.numero_poliza ?? ""} ${d.label} ${d.tipo_documento}`.toLowerCase().includes(query))
     ),
     [all, tipo, query]
   );
@@ -137,7 +137,7 @@ export default function VigenciasPage() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Titular, DNI, placa o póliza"
+          placeholder="Titular, DNI, compañía, placa o póliza"
           className="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-[#34201A] outline-none"
         />
       </label>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BellRing, CalendarClock, CalendarX2, Loader2, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  BUCKETS, TIPO_SUGERENCIAS, addDays, diffDays, fmtLong, fmtShort, isoDate, parseDate,
+  BUCKETS, COMPANIA_SUGERENCIAS, TIPO_SUGERENCIAS, addDays, diffDays, fmtLong, fmtShort, isoDate, parseDate,
   type AlertasConfig, type DocView, type Documento,
 } from "@/lib/documentos";
 import { DocIcon, inputCls, mono, sectionLabelCls, serif } from "./shared";
@@ -112,7 +112,8 @@ function Detail({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        tipo_documento: d.tipo_documento, asegurado: d.asegurado, dni: d.dni, referencia: d.referencia,
+        tipo_documento: d.tipo_documento, asegurado: d.asegurado, dni: d.dni,
+        compania_seguro: d.compania_seguro, numero_poliza: d.numero_poliza,
         inicio_vigencia: d.fin_vigencia, fin_vigencia: renew,
       }),
     });
@@ -150,10 +151,17 @@ function Detail({
         <div className="min-w-0">
           <h2 className="m-0 text-[26px] leading-[1.15] font-normal" style={serif}>{d.label}</h2>
           <div className="mt-1 text-[14px] text-[#4A342B]">{d.asegurado}</div>
-          <div className="mt-0.5 text-[12px] text-[#8A7366]" style={mono}>DNI {d.dni}{d.referencia ? ` · ${d.referencia}` : ""}</div>
+          <div className="mt-0.5 text-[12px] text-[#8A7366]" style={mono}>DNI {d.dni}</div>
           {d.label !== d.tipo_documento && <div className="mt-0.5 text-[11px] text-[#A8958A]">{d.tipo_documento}</div>}
         </div>
       </div>
+
+      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-[14px] border border-[#EEE3D8] px-4 py-3 text-[13px]">
+        <dt className="text-[#8A7366]">Compañía de seguros</dt>
+        <dd className="m-0 font-semibold text-[#34201A]">{d.compania_seguro ?? "—"}</dd>
+        <dt className="text-[#8A7366]">N° póliza / contrato</dt>
+        <dd className="m-0 font-semibold [overflow-wrap:anywhere] text-[#34201A]" style={mono}>{d.numero_poliza ?? "—"}</dd>
+      </dl>
 
       <div className="flex items-center gap-4 rounded-2xl bg-[#FBF6F0] p-[18px]">
         <div className="flex min-w-[96px] flex-col">
@@ -260,7 +268,8 @@ function DocForm({
     tipo_documento: doc?.tipo_documento ?? "",
     asegurado: doc?.asegurado ?? "",
     dni: doc?.dni ?? "",
-    referencia: doc?.referencia ?? "",
+    compania_seguro: doc?.compania_seguro ?? "",
+    numero_poliza: doc?.numero_poliza ?? "",
     inicio_vigencia: doc?.inicio_vigencia ?? isoDate(today),
     fin_vigencia: doc?.fin_vigencia ?? isoDate(addDays(today, 365)),
   });
@@ -315,8 +324,13 @@ function DocForm({
         <input value={f.dni} onChange={set("dni")} placeholder="06251489" required className={inputCls} style={mono} />
       </label>
       <label className={label}>
-        <span>Referencia <span className="font-normal text-[#8A7366]">(opcional: placa o N° de póliza)</span></span>
-        <input value={f.referencia} onChange={set("referencia")} placeholder="Póliza 6251489 · Placa CLD-258" className={inputCls} />
+        <span>Compañía de seguros <span className="font-normal text-[#8A7366]">(opcional)</span></span>
+        <input list="doc-companias" value={f.compania_seguro} onChange={set("compania_seguro")} placeholder="LA POSITIVA" className={inputCls} />
+        <datalist id="doc-companias">{COMPANIA_SUGERENCIAS.map((c) => <option key={c} value={c} />)}</datalist>
+      </label>
+      <label className={label}>
+        <span>N° póliza / N° contrato <span className="font-normal text-[#8A7366]">(opcional; también placa)</span></span>
+        <input value={f.numero_poliza} onChange={set("numero_poliza")} placeholder="9314816 / 9326019" className={inputCls} style={mono} />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className={label}>

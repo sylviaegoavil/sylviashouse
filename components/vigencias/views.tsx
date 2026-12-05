@@ -48,7 +48,12 @@ export function GroupedView({ rows, onOpen }: { rows: DocView[]; onOpen: Open })
                     <span className="truncate">{d.label}</span>
                   </span>
                   <span className="truncate text-[13px] leading-[1.35] text-[#6E5A50]">{d.asegurado}</span>
-                  <span className="text-[11px] text-[#8A7366]" style={mono}>{d.dni}{d.referencia ? ` · ${d.referencia}` : ""}</span>
+                  <span className="text-[11px] text-[#8A7366]" style={mono}>{d.dni}</span>
+                  {(d.compania_seguro || d.numero_poliza) && (
+                    <span className="truncate text-[11px] text-[#8A7366]" title={[d.compania_seguro, d.numero_poliza].filter(Boolean).join(" · ")}>
+                      {d.compania_seguro}{d.compania_seguro && d.numero_poliza ? " · " : ""}{d.numero_poliza && <span style={mono}>{d.numero_poliza}</span>}
+                    </span>
+                  )}
                 </span>
                 <span className="hidden min-w-0 flex-col gap-[3px] sm:flex">
                   <span className="text-[14px] font-semibold text-[#34201A] tabular-nums">Vence {d.finS}</span>
@@ -123,10 +128,11 @@ export function TableView({ rows, onOpen }: { rows: DocView[]; onOpen: Open }) {
   const th = "px-3 pt-3.5 pb-3 font-semibold";
   return (
     <div className="overflow-x-auto rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB]">
-      <table className="w-full min-w-[960px] border-collapse text-[14px]">
+      <table className="w-full min-w-[1140px] border-collapse text-[14px]">
         <thead>
           <tr className="text-left text-[12px] text-[#8A7366]">
             <th className={`${th} pl-[22px]`}>Documento</th>
+            <th className={th}>Compañía · N° póliza / contrato</th>
             <th className={th}>Titular</th>
             <th className={th}>Vigencia</th>
             <th className={`${th} text-right`}>Días</th>
@@ -145,9 +151,12 @@ export function TableView({ rows, onOpen }: { rows: DocView[]; onOpen: Open }) {
                   </span>
                   <div className="min-w-0">
                     <div className="font-semibold text-[#34201A]">{d.label}</div>
-                    <div className="text-[12px] text-[#8A7366]" style={mono}>{d.referencia ?? "—"}</div>
                   </div>
                 </div>
+              </td>
+              <td className="max-w-[220px] p-3" title={d.numero_poliza ?? undefined}>
+                <div className="truncate font-medium">{d.compania_seguro ?? "—"}</div>
+                <div className="truncate text-[12px] text-[#8A7366]" style={mono}>{d.numero_poliza ?? "—"}</div>
               </td>
               <td className="p-3">
                 <div className="font-medium">{d.asegurado}</div>

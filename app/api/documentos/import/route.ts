@@ -4,7 +4,7 @@
  *
  * Columns (matched by header text, any order, any sheet):
  *   TIPO DE SEGURO · ASEGURADO · DNI/C.E. · INICIO VIGENCIA · FIN VIGENCIA
- *   optional: PÓLIZA / PLACA / REFERENCIA
+ *   optional: COMPAÑÍA DE SEGUROS · N° PÓLIZA / N° CONTRATO ("NA" or empty = null)
  * "DÍAS POR VENCER" and "STATUS" are ignored: they are recalculated on screen.
  */
 
@@ -14,7 +14,7 @@ import { cleanDocumento, normalizeTipo, type DocImportPreview, type DocImportRow
 import { requireDocumentosAdmin, dbError } from "@/lib/documentos-server";
 import { logAudit } from "@/lib/audit";
 
-type Col = "tipo" | "asegurado" | "dni" | "inicio" | "fin" | "referencia";
+type Col = "tipo" | "asegurado" | "dni" | "inicio" | "fin" | "compania" | "numero_poliza";
 
 function norm(v: unknown): string {
   return normalizeTipo(String(v ?? "")).replace(/[.:]/g, "");
@@ -23,12 +23,13 @@ function norm(v: unknown): string {
 function headerCol(text: string): Col | null {
   if (!text) return null;
   if (/DIAS|STATUS|ESTADO/.test(text)) return null; // recalculated, ignored
+  if (/COMPANIA|ASEGURADORA/.test(text)) return "compania";           // COMPAÑÍA DE SEGUROS
+  if (/POLIZA|CONTRATO|PLACA|REFERENCIA/.test(text) && !text.includes("TIPO")) return "numero_poliza"; // N° PÓLIZA / N° CONTRATO
   if (text.includes("TIPO")) return "tipo";
   if (text.includes("ASEGURADO") || text === "TITULAR" || text.includes("NOMBRE")) return "asegurado";
   if (text.includes("DNI") || text.startsWith("C E") || text.includes("DOCUMENTO DE IDENTIDAD")) return "dni";
   if (text.includes("INICIO")) return "inicio";
   if (text.includes("FIN") || text.includes("VENCIMIENTO")) return "fin";
-  if (/POLIZA|PLACA|REFERENCIA/.test(text)) return "referencia";
   return null;
 }
 
@@ -127,7 +128,8 @@ export async function POST(request: NextRequest) {
           tipo_documento: tipo,
           asegurado,
           dni,
-          referencia: get(row, "referencia"),
+          compania_seguro: get(row, "compania"),
+          numero_poliza: get(row, "numero_poliza"),
           inicio_vigencia: ini,
           fin_vigencia: fin,
         });
@@ -164,7 +166,8 @@ export async function POST(request: NextRequest) {
 
     if (nuevos.length > 0) {
       const insert = nuevos.map((r) => ({
-        tipo_documento: r.tipo_documento, asegurado: r.asegurado, dni: r.dni, referencia: r.referencia,
+        tipo_documento: r.tipo_documento, asegurado: r.asegurado, dni: r.dni,
+        compania_seguro: r.compania_seguro, numero_poliza: r.numero_poliza,
         inicio_vigencia: r.inicio_vigencia, fin_vigencia: r.fin_vigencia,
       }));
       const { error: insErr } = await auth.supabase.from("documentos").insert(insert);

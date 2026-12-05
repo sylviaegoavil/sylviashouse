@@ -10,7 +10,8 @@ export interface Documento {
   tipo_documento: string;
   asegurado: string;
   dni: string;
-  referencia: string | null;
+  compania_seguro: string | null; // COMPAÑÍA DE SEGUROS
+  numero_poliza: string | null;   // N° PÓLIZA / N° CONTRATO (or plate)
   inicio_vigencia: string | null; // YYYY-MM-DD
   fin_vigencia: string;           // YYYY-MM-DD
   created_at?: string;
@@ -218,7 +219,13 @@ export function cleanDocumento(raw: Record<string, unknown>): { ok: true; value:
   const tipo = str(raw.tipo_documento).toUpperCase().replace(/\s+/g, " ");
   const asegurado = str(raw.asegurado).toUpperCase().replace(/\s+/g, " ");
   const dni = str(raw.dni);
-  const referencia = str(raw.referencia) || null;
+  // "NA", "N/A", "-" or empty → null (as in the Excel).
+  const opt = (v: unknown) => {
+    const t = str(v).replace(/\s+/g, " ");
+    return !t || /^(N\/?A|-+|—)$/i.test(t) ? null : t;
+  };
+  const compania_seguro = opt(raw.compania_seguro)?.toUpperCase() ?? null;
+  const numero_poliza = opt(raw.numero_poliza);
   const ini = str(raw.inicio_vigencia) || null;
   const fin = str(raw.fin_vigencia);
   if (!tipo) return { ok: false, error: "Falta el tipo de documento" };
@@ -227,7 +234,7 @@ export function cleanDocumento(raw: Record<string, unknown>): { ok: true; value:
   if (!DATE_RE.test(fin) || isNaN(parseDate(fin).getTime())) return { ok: false, error: "Fecha de fin de vigencia inválida" };
   if (ini !== null && (!DATE_RE.test(ini) || isNaN(parseDate(ini).getTime()))) return { ok: false, error: "Fecha de inicio de vigencia inválida" };
   if (ini !== null && ini > fin) return { ok: false, error: "El fin de vigencia debe ser posterior al inicio" };
-  return { ok: true, value: { tipo_documento: tipo, asegurado, dni, referencia, inicio_vigencia: ini, fin_vigencia: fin } };
+  return { ok: true, value: { tipo_documento: tipo, asegurado, dni, compania_seguro, numero_poliza, inicio_vigencia: ini, fin_vigencia: fin } };
 }
 
 export function cleanAlertas(raw: Record<string, unknown>): AlertasConfig {
@@ -254,3 +261,6 @@ export interface DocImportPreview {
   duplicados: DocImportRow[];
   errores: { sheet: string; rowNumber: number; error: string }[];
 }
+
+/** Suggestions for "Compañía de seguros" (stored uppercased, as typed). */
+export const COMPANIA_SUGERENCIAS = ["LA POSITIVA", "PACÍFICO", "RIMAC", "MAPFRE", "INTERSEGURO", "SANITAS"];

@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS public.documentos (
   tipo_documento   text NOT NULL,          -- ej. "SCTR SALUD", "SOAT", "CONTRATO DE TRABAJO"
   asegurado        text NOT NULL,          -- nombre de la persona
   dni              text NOT NULL,
-  referencia       text,                   -- opcional: placa o N° de póliza
+  compania_seguro  text,                   -- COMPAÑÍA DE SEGUROS (ej. LA POSITIVA, PACÍFICO)
+  numero_poliza    text,                   -- N° PÓLIZA / N° CONTRATO (o placa); NA/vacío = null
   inicio_vigencia  date,
   fin_vigencia     date NOT NULL,
   created_at       timestamptz NOT NULL DEFAULT now(),
@@ -43,6 +44,19 @@ CREATE TABLE IF NOT EXISTS public.documentos (
   CONSTRAINT documentos_vigencia_ok
     CHECK (inicio_vigencia IS NULL OR fin_vigencia >= inicio_vigencia)
 );
+
+-- Si ya se corrió la versión anterior (con `referencia`): renombrar y agregar.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'documentos' AND column_name = 'referencia')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'documentos' AND column_name = 'numero_poliza') THEN
+    ALTER TABLE public.documentos RENAME COLUMN referencia TO numero_poliza;
+  END IF;
+END $$;
+ALTER TABLE public.documentos ADD COLUMN IF NOT EXISTS compania_seguro text;
+ALTER TABLE public.documentos ADD COLUMN IF NOT EXISTS numero_poliza text;
 
 CREATE INDEX IF NOT EXISTS documentos_fin_vigencia_idx ON public.documentos (fin_vigencia);
 CREATE INDEX IF NOT EXISTS documentos_dni_idx ON public.documentos (dni);
