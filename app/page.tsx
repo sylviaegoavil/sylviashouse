@@ -10,7 +10,7 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { groupColor } from "@/lib/design-tokens";
-import { isSameLocalDay, previousMonth, shiftMonth } from "@/lib/utils";
+import { previousMonth, shiftMonth } from "@/lib/utils";
 import { productionDinnersByDay, sumProductionDinners } from "@/lib/production-dinners";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from "recharts";
 
@@ -19,11 +19,12 @@ interface HomeGroup {
   name: string;
 }
 
-/** Shape returned by GET /api/orders/recent-uploads (same endpoint as Subir TXT). */
-interface RecentUpload {
-  groupId: string;
-  lastUploadAt: string;
-  count: number;
+/** Load status of one group, based on service dates (order_date), not on upload time. */
+interface GroupLoadStatus {
+  /** Last order_date with orders ("YYYY-MM-DD"), or null if the group has none. */
+  lastServiceDate: string | null;
+  /** First day before today that is neither loaded nor marked "sin pedidos"; null = al día. */
+  behindSince: string | null;
 }
 
 interface MonthStats {
@@ -52,8 +53,78 @@ function monthName(month: string): string {
   return MONTHS_ES[Number(month.slice(5, 7)) - 1];
 }
 
-function formatTime(d: Date): string {
-  return d.toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit" });
+/** Local "YYYY-MM-DD" of a date. */
+function toDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** "YYYY-MM-DD" one day after the given one. */
+function nextDateKey(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return toDateKey(new Date(y, m - 1, d + 1));
+}
+
+/** "1 dic" from "2026-12-01". */
+function shortDate(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es-PE", { day: "numeric", month: "short" });
+}
+
+/**
+ * Al día / atrasado per group. Today never counts (its orders are usually
+ * uploaded later). From the day after the group's last service day (last
+ * order_date) up to yesterday, every day must be marked as "sin pedidos"
+ * (no_order_days); the first one that isn't is the date the group is behind since.
+ */
+async function loadGroupStatuses(groupIds: string[], today: Date): Promise<Map<string, GroupLoadStatus>> {
+  const supabase = createBrowserSupabaseClient();
+  const yesterday = toDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
+
+  const lastDates = await Promise.all(
+    groupIds.map(async (id) => {
+      const { data, error } = await supabase
+        .from("orders")
+        .select("order_date")
+        .eq("group_id", id)
+        .order("order_date", { ascending: false })
+        .limit(1);
+      if (error) throw error;
+      return [id, (data?.[0]?.order_date as string | undefined) ?? null] as const;
+    })
+  );
+
+  // "Sin pedidos" days between the oldest last service day and yesterday.
+  const known = lastDates.map(([, d]) => d).filter((d): d is string => d !== null);
+  const noOrderDays = new Map<string, Set<string>>();
+  if (known.length > 0) {
+    const from = known.reduce((a, b) => (a < b ? a : b));
+    const { data, error } = await supabase
+      .from("no_order_days")
+      .select("group_id, no_order_date")
+      .in("group_id", groupIds)
+      .gt("no_order_date", from)
+      .lte("no_order_date", yesterday);
+    if (error) throw error;
+    for (const r of data ?? []) {
+      if (!noOrderDays.has(r.group_id)) noOrderDays.set(r.group_id, new Set());
+      noOrderDays.get(r.group_id)!.add(r.no_order_date);
+    }
+  }
+
+  const result = new Map<string, GroupLoadStatus>();
+  for (const [id, last] of lastDates) {
+    let behindSince: string | null = null;
+    if (last === null) {
+      behindSince = null; // no orders at all: shown as atrasado without a date
+    } else {
+      const marked = noOrderDays.get(id) ?? new Set<string>();
+      for (let d = nextDateKey(last); d <= yesterday; d = nextDateKey(d)) {
+        if (!marked.has(d)) { behindSince = d; break; }
+      }
+    }
+    result.set(id, { lastServiceDate: last, behindSince });
+  }
+  return result;
 }
 
 interface DailyRations {
@@ -185,7 +256,8 @@ export default function HomePage() {
   const cards = isAdmin ? ADMIN_CARDS : READONLY_CARDS;
 
   const [groups, setGroups] = useState<HomeGroup[] | null>(null);
-  const [uploads, setUploads] = useState<RecentUpload[] | null>(null);
+  const [statuses, setStatuses] = useState<Map<string, GroupLoadStatus> | null>(null);
+  const [statusError, setStatusError] = useState(false);
   const [stats, setStats] = useState<MonthStats | null>(null);
   const [statsError, setStatsError] = useState(false);
   const [daily, setDaily] = useState<DailyRations[] | null>(null);
@@ -199,14 +271,13 @@ export default function HomePage() {
       .catch(() => setGroups([]));
   }, [loading, profile]);
 
-  // "Cargas de hoy" (admins only): reuses /api/orders/recent-uploads, read-only.
+  // "Cargas" (admins only): al día / atrasado per group from service dates, read-only.
   useEffect(() => {
-    if (loading || !isAdmin) return;
-    fetch("/api/orders/recent-uploads")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => setUploads(Array.isArray(data) ? data : []))
-      .catch(() => setUploads([]));
-  }, [loading, isAdmin]);
+    if (!isAdmin || !groups) return;
+    loadGroupStatuses(groups.map((g) => g.id), new Date())
+      .then(setStatuses)
+      .catch(() => setStatusError(true));
+  }, [isAdmin, groups]);
 
   // "Raciones del mes": the PREVIOUS month by default (same helper as the
   // Dashboard and Reportes), full month vs. the full month before it.
@@ -298,9 +369,9 @@ export default function HomePage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        {/* Left: "Cargas de hoy" for admins; the access list for read-only users */}
+        {/* Left: "Cargas" for admins; the access list for read-only users */}
         {isAdmin ? (
-          <TodayUploadsPanel groups={groups} uploads={uploads} now={now} />
+          <LoadStatusPanel groups={groups} statuses={statuses} error={statusError} />
         ) : (
           <AccessList cards={cards} />
         )}
@@ -344,76 +415,73 @@ function AccessList({ cards, twoColumns = false }: { cards: NavCard[]; twoColumn
   );
 }
 
-function TodayUploadsPanel({
+function LoadStatusPanel({
   groups,
-  uploads,
-  now,
+  statuses,
+  error,
 }: {
   groups: HomeGroup[] | null;
-  uploads: RecentUpload[] | null;
-  now: Date;
+  statuses: Map<string, GroupLoadStatus> | null;
+  error: boolean;
 }) {
-  const ready = groups !== null && uploads !== null;
-  const byGroup = new Map((uploads ?? []).map((u) => [u.groupId, u]));
+  const ready = groups !== null && statuses !== null;
   const rows = (groups ?? []).map((g) => {
-    const last = byGroup.get(g.id);
-    const lastDate = last ? new Date(last.lastUploadAt) : null;
-    const loadedToday = lastDate ? isSameLocalDay(lastDate, now) : false;
-    return { group: g, lastDate, loadedToday, count: last?.count ?? 0 };
+    const s = statuses?.get(g.id);
+    const last = s?.lastServiceDate ?? null;
+    // A group with no orders at all is also behind (no date to show).
+    const behind = !last || s?.behindSince != null;
+    return { group: g, last, behind, since: s?.behindSince ?? null };
   });
-  const missing = rows.filter((r) => !r.loadedToday).length;
+  const behindCount = rows.filter((r) => r.behind).length;
 
   let subtitle: string;
-  if (!ready) subtitle = "Revisando cargas…";
+  if (error) subtitle = "No se pudo revisar el estado de las cargas.";
+  else if (!ready) subtitle = "Revisando cargas…";
   else if (rows.length === 0) subtitle = "No hay grupos configurados.";
-  else if (missing === 0) subtitle = "Todos los grupos están cargados hoy.";
-  else subtitle = `Faltan ${missing} ${missing === 1 ? "grupo" : "grupos"} por cargar hoy`;
+  else if (behindCount === 0) subtitle = "Todos los grupos al día";
+  else subtitle = `${behindCount} ${behindCount === 1 ? "grupo atrasado" : "grupos atrasados"}`;
 
   return (
     <div className="rounded-[20px] border border-[#EEE3D8] bg-[#FFFDFB] p-6">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-[17px] font-bold">Cargas de hoy</h2>
-          <p className={`mt-0.5 text-[13px] ${ready && missing > 0 ? "font-semibold text-[#A9412A]" : "text-[#6E5A50]"}`}>
+          <h2 className="text-[17px] font-bold">Cargas</h2>
+          <p className={`mt-0.5 text-[13px] ${ready && behindCount > 0 ? "font-semibold text-[#A9412A]" : "text-[#6E5A50]"}`}>
             {subtitle}
           </p>
         </div>
         {ready && rows.length > 0 && (
           <span className="text-[13px] text-[#6E5A50]">
-            {rows.length - missing} de {rows.length} grupos
+            {rows.length - behindCount} de {rows.length} al día · hasta ayer
           </span>
         )}
       </div>
 
-      {!ready ? (
+      {error ? null : !ready ? (
         <div className="flex justify-center py-8">
           <Loader2 className="h-5 w-5 animate-spin text-[#C24E33]" />
         </div>
       ) : (
-        rows.map(({ group, lastDate, loadedToday, count }) => (
+        rows.map(({ group, last, behind, since }) => (
           <div key={group.id} className="flex items-center gap-3.5 border-t border-[#F3EAE1] py-3">
             <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: groupColor(group.name) }} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold text-[#34201A]">{group.name}</span>
               <span className="block text-[12.5px] text-[#8A7366]">
-                {loadedToday && lastDate
-                  ? `${formatTime(lastDate)} · ${count} ${count === 1 ? "pedido" : "pedidos"}`
-                  : lastDate
-                    ? `Última carga: ${lastDate.toLocaleDateString("es-PE", { day: "numeric", month: "short" })}`
-                    : "Sin cargas registradas"}
+                {last ? `Última carga: ${shortDate(last)}` : "Sin cargas registradas"}
               </span>
             </span>
-            {loadedToday ? (
-              <span className="flex items-center gap-1.5 rounded-full bg-[#EAF4EA] px-2.5 py-1 text-[12px] font-semibold text-[#3F7A46]">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Cargado hoy
-              </span>
-            ) : (
+            {behind ? (
               <Link
                 href="/upload"
-                className="flex items-center gap-1.5 rounded-full bg-[#FCE9DF] px-2.5 py-1 text-[12px] font-semibold text-[#A9412A] hover:bg-[#F8DACB] hover:no-underline"
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#FCE9DF] px-2.5 py-1 text-[12px] font-semibold text-[#A9412A] hover:bg-[#F8DACB] hover:no-underline"
               >
-                <Clock className="h-3.5 w-3.5" /> Falta
+                <Clock className="h-3.5 w-3.5" /> Atrasado{since ? ` desde ${shortDate(since)}` : ""}
               </Link>
+            ) : (
+              <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#EAF4EA] px-2.5 py-1 text-[12px] font-semibold text-[#3F7A46]">
+                <CheckCircle2 className="h-3.5 w-3.5" /> Al día
+              </span>
             )}
           </div>
         ))
