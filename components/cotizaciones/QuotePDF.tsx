@@ -655,11 +655,11 @@ export function QuotePDFDocument(props: QuotePDFProps) {
                   <View style={[s.vienenBar, sh.items.length === 0
                     ? { borderRadius: 6.75 }
                     : { borderBottomWidth: 0.75, borderColor: LINE }]}>
-                    <Text style={s.barText}>
+                    <Text style={[s.barText, { fontFamily: SANS }]}>
                       Vienen de la hoja {si} · ítems 1 al {sh.vienenUpTo}
                     </Text>
                     <Text>
-                      <Text style={s.barAmountLabel}>Vienen  </Text>
+                      <Text style={[s.barAmountLabel, { color: CORAL }]}>Vienen  </Text>
                       <Text style={s.barAmount}>{fmt(sh.vienen, sym)}</Text>
                     </Text>
                   </View>
@@ -670,7 +670,7 @@ export function QuotePDFDocument(props: QuotePDFProps) {
                 {sh.van !== null ? (
                   <View style={s.contBar}>
                     <View style={{ flexDirection: "row", alignItems: "center" }}>
-                      <Text style={s.barText}>Continúa en la hoja {si + 2}</Text>
+                      <Text style={[s.barText, { fontFamily: SANS }]}>Continúa en la hoja {si + 2}</Text>
                       <Svg width={9} height={7} viewBox="0 0 12 10" style={{ marginLeft: 4 }}>
                         <Path d="M0 5 H10 M6 1 L10.5 5 L6 9" stroke={TEXT2} strokeWidth={1.6} fill="none" />
                       </Svg>
