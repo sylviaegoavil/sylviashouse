@@ -8,6 +8,8 @@ import {
   Text,
   Image,
   StyleSheet,
+  Svg,
+  Path,
 } from "@react-pdf/renderer";
 
 export interface QuoteItem {
@@ -71,189 +73,214 @@ export interface QuotePDFProps {
   total: number;
 }
 
-// ── Palette ────────────────────────────────────────────────────────────────
-const AMBER      = "#92400e";
-const AMBER_LIGHT = "#fef9f0";
-const BORDER     = "#d1d5db";
-const GRAY_BG    = "#f9fafb";
+// ── Palette (design/cotizaciones · 3a/3b) ──────────────────────────────────
+const INK        = "#2B1A14";
+const TH_BG      = "#3A2219";
+const CORAL      = "#C24E33";
+const CORAL_SOFT = "#E07A4F";
+const PEACH      = "#F2A07F";
+const CREAM      = "#FBF6F0";
+const ZEBRA      = "#FDFAF6";
+const MUTED      = "#8A7366";
+const TEXT2      = "#6E5A50";
+const TEXT3      = "#4A342B";
+const LINE       = "#DCCBBC";
+const ROW_LINE   = "#F1E7DD";
+const BOX_LINE   = "#EADDD1";
+const SOFT_LINE  = "#EFE6DD";
+const ON_DARK    = "#FFF6EE";
+const ON_DARK_2  = "#D9C6B6";
+const FOOT_TEXT  = "#E9DACC";
 
-// ── Column widths (portrait A4, usable ≈ 535pt) ───────────────────────────
-// Fixed cols: 20+46+72+72 = 210  →  description flex fills ~325pt
-const COL = {
-  it:  20,
-  qty: 46,
-  vvu: 72,
-  vv:  72,
-} as const;
+// Built-in PDF fonts (no network needed to render).
+const SANS  = "Helvetica";
+const SANSB = "Helvetica-Bold";
+const SERIF = "Times-Bold";
+const MONO  = "Courier-Bold";
+
+// ── Geometry (pt). The design is 794px wide → 1px = 0.75pt on A4. ─────────
+const PAGE_W   = 595.28;
+const PAGE_H   = 841.89;
+const MX       = 36;                  // horizontal page margin (48px)
+const INNER_W  = PAGE_W - MX * 2;     // ≈ 523pt
+const FOOTER_H = 24;
+const SAFETY   = 14;                  // slack so estimates never overflow a sheet
+
+const COL = { n: 24, qty: 40, unit: 76, total: 80 } as const;
+const CELL_PX = 7.5;
+const CELL_PY = 7.5;
+const DESC_W = INNER_W - 1.5 - COL.n - COL.qty - COL.unit - COL.total - CELL_PX * 2;
+
+const LH = 1.3;                       // line-height used for estimated text
+const F = {
+  title: 9,     // item title
+  detail: 8.25, // item detail
+  small: 7.5,
+  body: 9,
+};
 
 const s = StyleSheet.create({
   page: {
-    fontFamily: "Helvetica",
-    fontSize: 11,
-    color: "#111827",
-    paddingTop: 28,
-    paddingBottom: 28,
-    paddingLeft: 30,
-    paddingRight: 30,
-    flexDirection: "column",
-    gap: 10,
+    fontFamily: SANS,
+    fontSize: F.body,
+    color: INK,
+    backgroundColor: "#FFFFFF",
   },
+  body: { minHeight: PAGE_H - FOOTER_H, flexDirection: "column" },
 
-  // ── Header ───────────────────────────────────────────────────────────────
-  header: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
-  headerLeft: { flex: 1, flexDirection: "column", gap: 3 },
-  headerRight: {
-    width: 170,
-    borderWidth: 2,
-    borderColor: AMBER,
-    padding: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-  },
-  logo: { height: 76, maxWidth: 220, objectFit: "contain", marginBottom: 5 },
-  companyName: { fontFamily: "Helvetica-Bold", fontSize: 13, color: AMBER },
-  companyDetail: { fontSize: 10.5, color: "#374151" },
-  rucBoxLabel: { fontFamily: "Helvetica-Bold", fontSize: 11 },
-  quoteLabel: { fontFamily: "Helvetica-Bold", fontSize: 22, color: AMBER },
-  quoteNumber: { fontFamily: "Helvetica-Bold", fontSize: 13, color: "#111827" },
-  quoteDate: { fontSize: 10.5, color: "#6b7280" },
-
-  // ── Client table ─────────────────────────────────────────────────────────
-  clientTable: { borderWidth: 1, borderColor: BORDER },
-  clientRow: { flexDirection: "row", borderBottomWidth: 1, borderColor: BORDER },
-  clientRowLast: { flexDirection: "row" },
-  cCell: {
-    flex: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    borderRightWidth: 1,
-    borderColor: BORDER,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 2,
-  },
-  cCellLast: {
-    flex: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 2,
-  },
-  label: { fontFamily: "Helvetica-Bold", fontSize: 10.5 },
-  cValue: { fontSize: 10.5 },
-
-  // ── Intro ─────────────────────────────────────────────────────────────────
-  intro: { fontSize: 11, color: "#374151" },
-
-  // ── Products table ────────────────────────────────────────────────────────
-  productsTable: { borderWidth: 1, borderColor: BORDER },
-  thRow: {
-    flexDirection: "row",
-    backgroundColor: AMBER_LIGHT,
-    borderBottomWidth: 1,
-    borderColor: BORDER,
-  },
-  th: {
-    fontFamily: "Helvetica-Bold",
-    fontSize: 10,
-    paddingHorizontal: 4,
-    paddingVertical: 5,
-    borderRightWidth: 1,
-    borderColor: BORDER,
-    textAlign: "center",
-  },
-  thLast: {
-    fontFamily: "Helvetica-Bold",
-    fontSize: 10,
-    paddingHorizontal: 4,
-    paddingVertical: 5,
-    textAlign: "center",
-  },
-  tdRow: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    borderColor: BORDER,
-  },
-  tdRowLast: { flexDirection: "row" },
-  td: {
-    fontSize: 10.5,
-    paddingHorizontal: 4,
-    paddingVertical: 5,
-    borderRightWidth: 1,
-    borderColor: BORDER,
-  },
-  tdLast: {
-    fontSize: 10.5,
-    paddingHorizontal: 4,
-    paddingVertical: 5,
-  },
-
-  // ── Bottom: conditions + totals ───────────────────────────────────────────
-  bottom: { flexDirection: "row", gap: 10 },
-  condBox: {
-    flex: 3,
-    borderWidth: 1,
-    borderColor: BORDER,
-    padding: 9,
-    gap: 5,
-  },
-  condTitle: { fontFamily: "Helvetica-Bold", fontSize: 11.5, marginBottom: 2 },
-  condLine: { fontSize: 10.5 },
-  totalsBox: {
-    flex: 2,
-    borderWidth: 1,
-    borderColor: BORDER,
-    padding: 9,
-    gap: 6,
-  },
-  totalRow: { flexDirection: "row", justifyContent: "space-between", fontSize: 11 },
-  totalFinal: {
+  // ── Full header (sheet 1) ───────────────────────────────────────────────
+  hdr: {
+    backgroundColor: INK,
+    color: ON_DARK,
+    paddingVertical: 19.5,
+    paddingHorizontal: MX,
     flexDirection: "row",
     justifyContent: "space-between",
-    borderTopWidth: 1,
-    borderColor: BORDER,
-    paddingTop: 5,
-    marginTop: 2,
-  },
-  totalFinalText: { fontFamily: "Helvetica-Bold", fontSize: 13 },
-
-  // ── Footer: advisor + banks ───────────────────────────────────────────────
-  footer: { flexDirection: "row", gap: 14 },
-  footerAdvisor: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: BORDER,
-    padding: 8,
-    gap: 3,
-  },
-  footerBanks: {
-    flex: 3,
-    borderWidth: 1,
-    borderColor: BORDER,
-    padding: 8,
-    gap: 3,
-  },
-  footerTitle: { fontFamily: "Helvetica-Bold", fontSize: 10.5, marginBottom: 2 },
-  footerText: { fontSize: 10.5 },
-
-  // ── Brand logo band ───────────────────────────────────────────────────────
-  brandBand: {
-    borderTopWidth: 1,
-    borderColor: BORDER,
-    paddingTop: 10,
-    flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    gap: 20,
-    flexWrap: "wrap",
   },
-  brandLogo: { height: 35, maxWidth: 95, objectFit: "contain" },
+  hdrLeft: { flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 14 },
+  logoCircle: {
+    width: 66, height: 66, borderRadius: 33, backgroundColor: "#FFFFFF",
+    alignItems: "center", justifyContent: "center", marginRight: 12,
+  },
+  logoImg: { width: 58, height: 58, objectFit: "contain" },
+  logoFallback: { fontFamily: SERIF, fontSize: 20, color: INK },
+  brandName: { fontFamily: SERIF, fontSize: 17, color: ON_DARK },
+  brandTag: { fontFamily: SANSB, fontSize: 7.5, color: PEACH, letterSpacing: 0.6, marginTop: 2 },
+  hdrInfo: { fontSize: 8.25, color: ON_DARK_2, lineHeight: 1.5, marginTop: 4.5 },
+  quoteBox: {
+    borderWidth: 1.1, borderColor: CORAL_SOFT, borderRadius: 9,
+    paddingVertical: 9, paddingHorizontal: 13.5, alignItems: "flex-end",
+  },
+  quoteTitle: { fontFamily: SERIF, fontSize: 19.5, color: ON_DARK },
+  quoteNum: { fontFamily: MONO, fontSize: 10.5, color: PEACH, marginTop: 4.5 },
+  quoteDate: { fontSize: 8.25, color: ON_DARK_2, marginTop: 1.5 },
+  coral: { height: 4.5, backgroundColor: CORAL },
+
+  // ── Compact header (sheet 2+) ───────────────────────────────────────────
+  chdr: {
+    backgroundColor: INK,
+    paddingVertical: 10.5,
+    paddingHorizontal: MX,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  clogoCircle: {
+    width: 33, height: 33, borderRadius: 16.5, backgroundColor: "#FFFFFF",
+    alignItems: "center", justifyContent: "center", marginRight: 9,
+  },
+  clogoImg: { width: 28.5, height: 28.5, objectFit: "contain" },
+  cbrand: { fontFamily: SERIF, fontSize: 12, color: ON_DARK },
+  csub: { fontSize: 7.5, color: ON_DARK_2, marginTop: 1 },
+  cnum: { fontFamily: MONO, fontSize: 9.75, color: PEACH, textAlign: "right" },
+  ccont: { fontSize: 7.5, color: ON_DARK_2, textAlign: "right", marginTop: 1.5 },
+  ccoral: { height: 3, backgroundColor: CORAL },
+
+  // ── Client block ────────────────────────────────────────────────────────
+  client: {
+    marginTop: 18, marginHorizontal: MX, padding: 13.5, borderRadius: 10.5,
+    backgroundColor: CREAM, flexDirection: "row",
+  },
+  clientCol: { flex: 1.5, paddingRight: 21 },
+  attnCol: { flex: 1 },
+  label: { fontFamily: SANSB, fontSize: 7.5, letterSpacing: 0.75, color: MUTED, marginBottom: 2.25 },
+  clientName: { fontFamily: SANSB, fontSize: 10.5, lineHeight: LH },
+  clientMono: { fontFamily: "Courier", fontSize: 8.25, color: TEXT3, marginTop: 2.25 },
+  clientSmall: { fontSize: 8.25, color: TEXT2, lineHeight: 1.45, marginTop: 2.25 },
+
+  // ── Reference ───────────────────────────────────────────────────────────
+  refWrap: { paddingTop: 15, paddingHorizontal: MX },
+  refRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
+  refLeft: { flexDirection: "row", alignItems: "flex-end", flex: 1, paddingRight: 10 },
+  refLabel: { fontFamily: SANSB, fontSize: 7.5, letterSpacing: 0.75, color: MUTED, marginRight: 7.5, marginBottom: 1.5 },
+  refValue: { fontFamily: SANSB, fontSize: 11.25, color: CORAL, flex: 1, lineHeight: LH },
+  refCurrency: { fontSize: 7.5, color: MUTED, marginBottom: 1.5 },
+  intro: { fontSize: 9, color: TEXT2, marginTop: 4.5, lineHeight: LH },
+
+  // ── Items table ─────────────────────────────────────────────────────────
+  tableWrap: { paddingHorizontal: MX },
+  table: { borderWidth: 0.75, borderColor: LINE, borderRadius: 7.5 },
+  th: {
+    flexDirection: "row", backgroundColor: TH_BG,
+    borderTopLeftRadius: 6.75, borderTopRightRadius: 6.75,
+  },
+  thCell: { fontFamily: SANSB, fontSize: 9, color: ON_DARK, paddingVertical: 6.75, paddingHorizontal: CELL_PX },
+  tr: { flexDirection: "row", borderTopWidth: 0.75, borderColor: ROW_LINE },
+  td: { fontSize: 9, paddingVertical: CELL_PY, paddingHorizontal: CELL_PX, lineHeight: LH },
+  tdN: { color: MUTED, textAlign: "center" },
+  tdRight: { textAlign: "right" },
+  itemTitle: { fontFamily: SANSB, fontSize: F.title, lineHeight: LH },
+  itemDetail: { fontSize: F.detail, color: TEXT2, marginTop: 0.75, lineHeight: LH },
+  contBar: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    paddingVertical: 7.5, paddingHorizontal: 9, borderTopWidth: 0.75, borderColor: LINE,
+    backgroundColor: CREAM, borderBottomLeftRadius: 6.75, borderBottomRightRadius: 6.75,
+  },
+  vienenBar: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    paddingVertical: 6.75, paddingHorizontal: 9, backgroundColor: CREAM,
+  },
+  barText: { fontFamily: SANSB, fontSize: 8.25, color: TEXT2 },
+  barAmountLabel: { fontSize: 9, color: MUTED },
+  barAmount: { fontFamily: SANSB, fontSize: 9, marginLeft: 6 },
+
+  // ── Conditions + totals ─────────────────────────────────────────────────
+  sumRow: { paddingTop: 13.5, paddingHorizontal: MX, flexDirection: "row", alignItems: "flex-start" },
+  condCol: { flex: 1, paddingRight: 21 },
+  condBoxes: { flexDirection: "row", marginTop: 7.5 },
+  condBox: {
+    paddingVertical: 7.5, paddingHorizontal: 9,
+    borderWidth: 0.75, borderColor: BOX_LINE, borderRadius: 7.5,
+  },
+  condLabel: { fontSize: 7.5, color: MUTED },
+  condValue: { fontFamily: SANSB, fontSize: 9, marginTop: 1.5, lineHeight: LH },
+  totCol: { width: 195 },
+  totRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4.5, paddingHorizontal: 1.5 },
+  totLabel: { fontSize: 9, color: TEXT2 },
+  totValue: { fontSize: 9 },
+  totalBox: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    marginTop: 7.5, paddingVertical: 9, paddingHorizontal: 10.5, borderRadius: 7.5,
+    backgroundColor: CORAL,
+  },
+  totalLabel: { fontFamily: SANSB, fontSize: 9.75, color: "#FFFFFF" },
+  totalValue: { fontFamily: SERIF, fontSize: 16.5, color: "#FFFFFF" },
+  words: { fontSize: 7.5, color: MUTED, textAlign: "right", marginTop: 4.5, lineHeight: LH },
+
+  // ── Advisor + banks ─────────────────────────────────────────────────────
+  infoRow: { marginHorizontal: MX, flexDirection: "row" },
+  infoBox: { padding: 10.5, borderRadius: 9, backgroundColor: CREAM },
+  infoName: { fontFamily: SANSB, fontSize: 9.75, marginTop: 0.75 },
+  infoSmall: { fontSize: 8.25, color: TEXT2, marginTop: 2.25, lineHeight: LH },
+  bankRow: { flexDirection: "row", marginTop: 3, alignItems: "flex-start" },
+  bankName: { fontFamily: SANSB, fontSize: 8.25, width: 62, lineHeight: LH },
+  bankData: { fontFamily: "Courier", fontSize: 7.5, color: TEXT3, flex: 1, lineHeight: LH },
+
+  // ── Brands ──────────────────────────────────────────────────────────────
+  brands: {
+    marginTop: 12, marginHorizontal: MX, paddingVertical: 9,
+    borderTopWidth: 0.75, borderColor: SOFT_LINE,
+    flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center",
+  },
+  brandCell: { width: INNER_W / 8, height: 28.5, paddingHorizontal: 3.75, alignItems: "center", justifyContent: "center" },
+  brandImg: { maxHeight: 28.5, maxWidth: INNER_W / 8 - 7.5, objectFit: "contain" },
+
+  // ── Footer ──────────────────────────────────────────────────────────────
+  footer: {
+    height: FOOTER_H,
+    backgroundColor: INK, paddingHorizontal: MX,
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+  },
+  footText: { fontSize: 7.5, color: FOOT_TEXT },
 });
 
-// ── Helpers ────────────────────────────────────────────────────────────────
-function fmt(n: number, sym: string) { return `${sym} ${n.toFixed(2)}`; }
+// ── Formatting helpers (presentation only; values come from props) ────────
+function fmtNum(n: number) {
+  const [ent, dec] = Math.abs(n).toFixed(2).split(".");
+  return `${n < 0 ? "-" : ""}${ent.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${dec}`;
+}
+function fmt(n: number, sym: string) { return `${sym} ${fmtNum(n)}`; }
 function fmtQty(n: number) { return Number.isInteger(n) ? String(n) : n.toString(); }
 
 function formatDate(d: string) {
@@ -262,22 +289,245 @@ function formatDate(d: string) {
   return `${day}/${m}/${y}`;
 }
 
-// ── Table header row ──────────────────────────────────────────────────────
-function TableHeader() {
+/** "7 días" → issue date + 7, shown as dd/mm. Anything else → null. */
+function validUntil(issueDate: string, offerValidity: string): string | null {
+  const m = /^\s*(\d{1,3})\s*d[ií]as?\b/i.exec(offerValidity ?? "");
+  const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issueDate ?? "");
+  if (!m || !p) return null;
+  const d = new Date(Date.UTC(+p[1], +p[2] - 1, +p[3] + Number(m[1])));
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+// ── Amount in words ("Son: … con 50/100 soles") ───────────────────────────
+const U = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
+  "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
+  "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis",
+  "veintisiete", "veintiocho", "veintinueve"];
+const D = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+const C = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos",
+  "setecientos", "ochocientos", "novecientos"];
+const w99 = (n: number) => (n < 30 ? U[n] : D[Math.floor(n / 10)] + (n % 10 ? " y " + U[n % 10] : ""));
+const w999 = (n: number) =>
+  n === 100 ? "cien" : n > 100 ? C[Math.floor(n / 100)] + (n % 100 ? " " + w99(n % 100) : "") : w99(n);
+const apocope = (t: string) => t.replace(/veintiuno$/, "veintiún").replace(/uno$/, "un");
+function words(n: number): string {
+  if (n === 0) return "cero";
+  const mill = Math.floor(n / 1_000_000);
+  const thou = Math.floor((n % 1_000_000) / 1000);
+  const rest = n % 1000;
+  const out: string[] = [];
+  if (mill) out.push(mill === 1 ? "un millón" : apocope(words(mill)) + " millones");
+  if (thou) out.push(thou === 1 ? "mil" : apocope(w999(thou)) + " mil");
+  if (rest) out.push(w999(rest));
+  return out.join(" ");
+}
+function amountInWords(total: number, currency: string) {
+  const cents = Math.round(Math.abs(total) * 100);
+  const ent = Math.floor(cents / 100);
+  const w = words(ent);
+  const unit = currency === "USD" ? "dólares americanos" : "soles";
+  return `Son: ${w.charAt(0).toUpperCase()}${w.slice(1)} con ${String(cents % 100).padStart(2, "0")}/100 ${unit}`;
+}
+
+// ── Text measuring (Helvetica AFM widths, per 1000 em) ─────────────────────
+const LOWER_R = [556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500];
+const LOWER_B = [556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500];
+const UPPER   = [667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611];
+const UPPER_B = [722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611];
+function charW(ch: string, bold: boolean): number {
+  const c = ch.normalize("NFD")[0] ?? ch;
+  const code = c.charCodeAt(0);
+  if (code >= 97 && code <= 122) return (bold ? LOWER_B : LOWER_R)[code - 97];
+  if (code >= 65 && code <= 90) return (bold ? UPPER_B : UPPER)[code - 65];
+  if (code >= 48 && code <= 57) return 556;
+  if (" ,.;:'!|ijl".includes(c)) return 278;
+  if ("()-/[]".includes(c)) return 333;
+  if (c === "%" ) return 889;
+  if (c === "@" ) return 1015;
+  return 600;
+}
+function textW(t: string, size: number, bold: boolean) {
+  let w = 0;
+  for (const ch of t) w += charW(ch, bold);
+  return (w / 1000) * size * 1.03;
+}
+/** Estimated number of wrapped lines for `text` in a box `width` pt wide. */
+function lineCount(text: string, width: number, size: number, bold = false): number {
+  if (!text) return 0;
+  const avail = width * 0.97;
+  const spaceW = textW(" ", size, bold);
+  let lines = 0;
+  for (const para of String(text).split(/\r?\n/)) {
+    let n = 1, cur = 0;
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      let ww = textW(word, size, bold);
+      if (cur > 0 && cur + spaceW + ww <= avail) { cur += spaceW + ww; continue; }
+      if (cur > 0) { n++; cur = 0; }
+      while (ww > avail) { ww -= avail; n++; }
+      cur = ww;
+    }
+    lines += n;
+  }
+  return lines;
+}
+const lh = (size: number, lines: number, k = LH) => size * k * lines;
+
+// ── Height estimates (pt) ──────────────────────────────────────────────────
+function itemDetail(it: QuoteItem) {
+  return [it.productType, it.brandName].map(x => (x ?? "").trim()).filter(Boolean).join(" · ");
+}
+function itemH(it: QuoteItem) {
+  const t = lh(F.title, Math.max(1, lineCount(it.description, DESC_W, F.title, true)));
+  const det = itemDetail(it);
+  const d = det ? 0.75 + lh(F.detail, lineCount(det, DESC_W, F.detail)) : 0;
+  return CELL_PY * 2 + t + d + 0.75;
+}
+
+const TABLE_TH_H  = 6.75 * 2 + F.body * 1.2 + 1;
+const CONT_BAR_H  = 7.5 * 2 + F.body * 1.2 + 1.5;
+const VIENEN_H    = 6.75 * 2 + F.body * 1.2 + 1;
+const COMPACT_H   = 10.5 * 2 + 33 + 3;
+
+function fullHeaderH(p: QuotePDFProps) {
+  const hdr = 19.5 * 2 + 66 + 4.5;
+  const leftW = (INNER_W - 27 - 21) * 0.6;
+  const rightW = (INNER_W - 27 - 21) * 0.4;
+  const left =
+    lh(7.5, 1) + 2.25 +
+    lh(10.5, Math.max(1, lineCount(p.clientBusinessName, leftW, 10.5, true))) +
+    (p.clientRuc ? 2.25 + lh(8.25, 1) : 0) +
+    (p.clientAddress ? 2.25 + lh(8.25, lineCount(p.clientAddress, leftW, 8.25), 1.45) : 0);
+  const right =
+    lh(7.5, 1) + 2.25 +
+    lh(10.5, Math.max(1, lineCount(p.clientAttention || "—", rightW, 10.5, true))) +
+    (p.clientPhone ? 2.25 + lh(8.25, lineCount(p.clientPhone, rightW, 8.25), 1.45) : 0) +
+    (p.clientEmail ? 2.25 + lh(8.25, lineCount(p.clientEmail, rightW, 8.25), 1.45) : 0);
+  const client = 18 + 13.5 * 2 + Math.max(left, right);
+  const ref = 15 + lh(11.25, Math.max(1, lineCount(p.reference || "—", INNER_W - 150, 11.25, true)))
+    + 4.5 + lh(9, 1);
+  return hdr + client + ref;
+}
+
+function finalH(p: QuotePDFProps, conds: Cond[], hasAdvisor: boolean, brandCount: number) {
+  // conditions + totals row
+  const boxH = 7.5 * 2 + lh(7.5, 1) + 1.5 + 1.5;
+  const rowBoxes = conds.filter(c => !c.wide);
+  const wide = conds.filter(c => c.wide);
+  const boxW = rowBoxes.length ? (INNER_W - 195 - 21 - 6 * (rowBoxes.length - 1)) / rowBoxes.length - 18 : 0;
+  const rowH = rowBoxes.length
+    ? boxH + Math.max(...rowBoxes.map(c => lh(9, Math.max(1, lineCount(c.value, boxW, 9, true)))))
+    : 0;
+  const wideH = wide.reduce((a, c) => a + 6 + boxH + lh(9, Math.max(1, lineCount(c.value, INNER_W - 195 - 21 - 18, 9, true))), 0);
+  const left = conds.length ? lh(7.5, 1) + 7.5 + rowH + wideH : 0;
+  const right = (4.5 * 2 + lh(9, 1)) * 2 + 7.5 + 9 * 2 + 16.5 * 1.25 + 4.5 + lh(7.5, 3);
+  const sum = 13.5 + Math.max(left, right);
+  // advisor + banks
+  const banks = p.company.bank_accounts ?? [];
+  const bankH = banks.length
+    ? 10.5 * 2 + lh(7.5, 1) + banks.reduce((a, b) => a + 3 + lh(7.5, lineCount(bankLine(b), INNER_W * 0.6 - 21 - 62, 7.5)), 0)
+    : 0;
+  const advH = hasAdvisor ? 10.5 * 2 + lh(7.5, 1) + 13 + lh(8.25, 3) + 5 : 0;
+  const info = banks.length || hasAdvisor ? 12 + Math.max(bankH, advH) : 0;
+  const brandRows = Math.ceil(brandCount / 8);
+  const brands = brandRows ? 12 + 9 * 2 + brandRows * 28.5 + 0.75 : 0;
+  return sum + info + brands + 12;
+}
+
+function bankLine(b: BankAccount) {
+  return [b.cuenta ? `Cta. ${b.cuenta}` : "", b.cci ? `CCI ${b.cci}` : "", b.moneda].filter(Boolean).join(" · ");
+}
+
+interface Cond { label: string; value: string; wide?: boolean }
+
+// ── Pagination ─────────────────────────────────────────────────────────────
+interface Sheet {
+  items: QuoteItem[];
+  firstIdx: number;      // global index of the first item on this sheet
+  vienen: number | null; // running total carried in (null on sheet 1)
+  vienenUpTo: number;    // last item number carried in
+  van: number | null;    // running total carried out (null on the last sheet)
+  isLast: boolean;
+}
+
+function paginate(p: QuotePDFProps, finalBlockH: number): Sheet[] {
+  const items = p.items;
+  const heights = items.map(itemH);
+  const usable = PAGE_H - FOOTER_H - SAFETY;
+  const sheets: Sheet[] = [];
+  let i = 0;
+  let running = 0;
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+
+  for (let page = 0; page < 500; page++) {
+    const first = page === 0;
+    const top = first
+      ? fullHeaderH(p) + 10.5 + TABLE_TH_H
+      : COMPACT_H + 16.5 + TABLE_TH_H + VIENEN_H;
+    const avail = usable - top;
+    const rest = heights.slice(i);
+    const restSum = rest.reduce((a, h) => a + h, 0);
+    const vienen = first ? null : round2(running);
+    const vienenUpTo = i;
+
+    // Everything left (plus totals/conditions/banks/brands) fits → last sheet.
+    if (restSum + finalBlockH <= avail || (rest.length === 0)) {
+      sheets.push({ items: items.slice(i), firstIdx: i, vienen, vienenUpTo, van: null, isLast: true });
+      break;
+    }
+
+    // Otherwise fill this sheet leaving room for the "Continúa / Van" bar.
+    let used = 0, k = 0;
+    while (i + k < items.length && used + heights[i + k] + CONT_BAR_H <= avail) {
+      used += heights[i + k];
+      k++;
+    }
+    if (k === 0 && i < items.length) k = 1; // a single oversized item still gets its own sheet
+    const chunk = items.slice(i, i + k);
+    running += chunk.reduce((a, it) => a + (Number(it.lineTotal) || 0), 0);
+    sheets.push({ items: chunk, firstIdx: i, vienen, vienenUpTo, van: round2(running), isLast: false });
+    i += k;
+  }
+  return sheets;
+}
+
+// ── Pieces ─────────────────────────────────────────────────────────────────
+function Logo({ src, big }: { src: string | null; big: boolean }) {
   return (
-    <View style={s.thRow}>
-      <Text style={[s.th, { width: COL.it }]}>It</Text>
-      <Text style={[s.th, { width: COL.qty }]}>Cant.</Text>
-      <Text style={[s.th, { flex: 1 }]}>Descripción</Text>
-      <Text style={[s.th, { width: COL.vvu }]}>V.V. Unitario</Text>
-      <Text style={[s.thLast, { width: COL.vv }]}>V. Venta</Text>
+    <View style={big ? s.logoCircle : s.clogoCircle}>
+      {src
+        ? <Image src={src} style={big ? s.logoImg : s.clogoImg} />
+        : <Text style={[s.logoFallback, big ? {} : { fontSize: 11 }]}>SH</Text>}
     </View>
   );
 }
 
-// Items fit per page (conservative — accounts for 2-line descriptions)
-const FIRST_PAGE_ITEMS = 20;
-const ITEMS_PER_PAGE   = 28;
+function TableHeader() {
+  return (
+    <View style={s.th}>
+      <Text style={[s.thCell, { width: COL.n, textAlign: "center" }]}>#</Text>
+      <Text style={[s.thCell, { flex: 1 }]}>Descripción</Text>
+      <Text style={[s.thCell, { width: COL.qty, textAlign: "right" }]}>Cant.</Text>
+      <Text style={[s.thCell, { width: COL.unit, textAlign: "right" }]}>V. unitario</Text>
+      <Text style={[s.thCell, { width: COL.total, textAlign: "right" }]}>V. venta</Text>
+    </View>
+  );
+}
+
+function ItemRow({ it, idx, sym }: { it: QuoteItem; idx: number; sym: string }) {
+  const det = itemDetail(it);
+  return (
+    <View style={[s.tr, { backgroundColor: idx % 2 ? ZEBRA : "#FFFFFF" }]} wrap={false}>
+      <Text style={[s.td, s.tdN, { width: COL.n }]}>{it.position}</Text>
+      <View style={{ flex: 1, paddingVertical: CELL_PY, paddingHorizontal: CELL_PX }}>
+        <Text style={s.itemTitle}>{it.description}</Text>
+        {det ? <Text style={s.itemDetail}>{det}</Text> : null}
+      </View>
+      <Text style={[s.td, s.tdRight, { width: COL.qty }]}>{fmtQty(it.quantity)}</Text>
+      <Text style={[s.td, s.tdRight, { width: COL.unit }]}>{fmt(it.unitPrice, sym)}</Text>
+      <Text style={[s.td, s.tdRight, { width: COL.total, fontFamily: SANSB }]}>{fmt(it.lineTotal, sym)}</Text>
+    </View>
+  );
+}
 
 // ── Main component ─────────────────────────────────────────────────────────
 export function QuotePDFDocument(props: QuotePDFProps) {
@@ -292,200 +542,247 @@ export function QuotePDFDocument(props: QuotePDFProps) {
   const sym = currency === "USD" ? "US$" : "S/";
   const currencyLabel = currency === "USD" ? "Dólares Americanos" : "Nuevos Soles";
   const visibleBrands = (brandLogos ?? []).filter(b => b.logoBase64);
+  const issue = formatDate(issueDate);
+  const until = validUntil(issueDate, offerValidity);
+  const hasAdvisor = Boolean(company.advisor_name || company.advisor_role || company.advisor_phone);
+  const banks = company.bank_accounts ?? [];
+
+  const conds: Cond[] = [
+    { label: "Forma de pago", value: paymentTerms },
+    { label: "Entrega", value: deliveryTime },
+    { label: "Validez", value: offerValidity },
+    { label: "Lugar de entrega", value: deliveryPlace, wide: true },
+  ].filter(c => c.value && c.value.trim());
+
+  const sheets = paginate(props, finalH(props, conds, hasAdvisor, visibleBrands.length));
+  const N = sheets.length;
+  const compactSub = [clientBusinessName, reference].filter(Boolean).join(" · ");
+  const compactSubShort = compactSub.length > 95 ? compactSub.slice(0, 94) + "…" : compactSub;
+
+  const companyLine1 = `${company.company_name} · RUC ${company.ruc}`;
+  const companyLine2 = [
+    company.address ? `${company.address}${company.district ? `, ${company.district}` : ""}` : "",
+    company.phone ?? "",
+  ].filter(Boolean).join(" · ");
 
   return (
-    <Document>
-      <Page size="A4" orientation="portrait" style={s.page}>
-
-        {/* ── HEADER ────────────────────────────────────────────────────── */}
-        <View style={s.header} wrap={false}>
-          <View style={s.headerLeft}>
-            {logoBase64 && <Image src={logoBase64} style={s.logo} />}
-            <Text style={s.companyName}>{company.company_name}</Text>
-            {company.trade_name
-              ? <Text style={s.companyDetail}>{company.trade_name}</Text>
-              : null}
-            <Text style={s.companyDetail}>RUC: {company.ruc}</Text>
-            {company.address && (
-              <Text style={s.companyDetail}>
-                {company.address}{company.district ? `, ${company.district}` : ""}
-              </Text>
-            )}
-            {company.phone && <Text style={s.companyDetail}>Tel: {company.phone}</Text>}
-            {company.email && <Text style={s.companyDetail}>{company.email}</Text>}
-          </View>
-          <View style={s.headerRight}>
-            <Text style={s.rucBoxLabel}>RUC: {company.ruc}</Text>
-            <Text style={s.quoteLabel}>COTIZACIÓN</Text>
-            <Text style={s.quoteNumber}>Nro. {quoteNumber}</Text>
-            <Text style={s.quoteDate}>{formatDate(issueDate)}</Text>
-          </View>
-        </View>
-
-        {/* ── CLIENT ───────────────────────────────────────────────────── */}
-        <View style={s.clientTable} wrap={false}>
-          <View style={[s.clientRow, { backgroundColor: GRAY_BG }]}>
-            <View style={[s.cCell, { flex: 2.2 }]}>
-              <Text style={s.label}>Señores: </Text>
-              <Text style={s.cValue}>{clientBusinessName}</Text>
-            </View>
-            <View style={s.cCell}>
-              <Text style={s.label}>{clientRuc.length === 8 ? "DNI" : "RUC"}: </Text>
-              <Text style={s.cValue}>{clientRuc}</Text>
-            </View>
-            <View style={s.cCellLast}>
-              <Text style={s.label}>Atención: </Text>
-              <Text style={s.cValue}>{clientAttention}</Text>
-            </View>
-          </View>
-          {clientAddress ? (
-            <View style={[s.clientRow, {}]}>
-              <View style={[s.cCell, { flex: 1, borderRightWidth: 0 }]}>
-                <Text style={s.label}>Dirección: </Text>
-                <Text style={s.cValue}>{clientAddress}</Text>
-              </View>
-            </View>
-          ) : null}
-          <View style={s.clientRowLast}>
-            <View style={s.cCell}>
-              <Text style={s.label}>Teléfono: </Text>
-              <Text style={s.cValue}>{clientPhone}</Text>
-            </View>
-            <View style={s.cCell}>
-              <Text style={s.label}>Moneda: </Text>
-              <Text style={s.cValue}>{currencyLabel}</Text>
-            </View>
-            <View style={s.cCell}>
-              <Text style={s.label}>Referencia: </Text>
-              <Text style={s.cValue}>{reference}</Text>
-            </View>
-            <View style={s.cCellLast}>
-              <Text style={s.label}>E-Mail: </Text>
-              <Text style={s.cValue}>{clientEmail}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* ── INTRO ────────────────────────────────────────────────────── */}
-        <Text style={s.intro}>
-          Estimados señores: En atención a su amable solicitud nos es grato ofrecerles lo siguiente:
-        </Text>
-
-        {/* ── PRODUCTS TABLE ───────────────────────────────────────────── */}
-        {/* Split into groups so each page gets its own header row via `break` */}
-        {(() => {
-          const groups: QuoteItem[][] = [];
-          if (items.length <= FIRST_PAGE_ITEMS) {
-            groups.push(items);
-          } else {
-            groups.push(items.slice(0, FIRST_PAGE_ITEMS));
-            let off = FIRST_PAGE_ITEMS;
-            while (off < items.length) {
-              groups.push(items.slice(off, off + ITEMS_PER_PAGE));
-              off += ITEMS_PER_PAGE;
-            }
-          }
-          return groups.map((groupItems, gIdx) => {
-            const isLastGroup = gIdx === groups.length - 1;
-            return (
-              <View key={gIdx} style={s.productsTable} break={gIdx > 0}>
-                <TableHeader />
-                {groupItems.map((item, i) => {
-                  const isLast = isLastGroup && i === groupItems.length - 1;
-                  return (
-                    <View key={item.id} style={isLast ? s.tdRowLast : s.tdRow} wrap={false}>
-                      <Text style={[s.td, { width: COL.it, textAlign: "center" }]}>
-                        {item.position}
-                      </Text>
-                      <Text style={[s.td, { width: COL.qty, textAlign: "right" }]}>
-                        {fmtQty(item.quantity)}
-                      </Text>
-                      <Text style={[s.td, { flex: 1 }]}>{item.description}</Text>
-                      <Text style={[s.td, { width: COL.vvu, textAlign: "right" }]}>
-                        {fmt(item.unitPrice, sym)}
-                      </Text>
-                      <Text style={[s.tdLast, { width: COL.vv, textAlign: "right" }]}>
-                        {fmt(item.lineTotal, sym)}
+    <Document title={`Cotización ${quoteNumber}`}>
+      {sheets.map((sh, si) => (
+        <Page key={si} size="A4" orientation="portrait" style={s.page}>
+          <View style={s.body}>
+            {si === 0 ? (
+              <>
+                {/* ── FULL HEADER ─────────────────────────────────────── */}
+                <View style={s.hdr}>
+                  <View style={s.hdrLeft}>
+                    <Logo src={logoBase64} big />
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.brandName}>Sylvia&apos;s House</Text>
+                      <Text style={s.brandTag}>CONCESIONARIO DE ALIMENTOS</Text>
+                      <Text style={s.hdrInfo}>
+                        {companyLine1}
+                        {companyLine2 ? `\n${companyLine2}` : ""}
                       </Text>
                     </View>
-                  );
-                })}
+                  </View>
+                  <View style={s.quoteBox}>
+                    <Text style={s.quoteTitle}>Cotización</Text>
+                    <Text style={s.quoteNum}>N° {quoteNumber}</Text>
+                    <Text style={s.quoteDate}>
+                      {issue}{until ? ` · válida hasta ${until}` : ""}
+                    </Text>
+                  </View>
+                </View>
+                <View style={s.coral} />
+
+                {/* ── CLIENT + ATTENTION ──────────────────────────────── */}
+                <View style={s.client}>
+                  <View style={s.clientCol}>
+                    <Text style={s.label}>CLIENTE</Text>
+                    <Text style={s.clientName}>{clientBusinessName}</Text>
+                    {clientRuc
+                      ? <Text style={s.clientMono}>{clientRuc.length === 8 ? "DNI" : "RUC"} {clientRuc}</Text>
+                      : null}
+                    {clientAddress ? <Text style={s.clientSmall}>{clientAddress}</Text> : null}
+                  </View>
+                  <View style={s.attnCol}>
+                    <Text style={s.label}>ATENCIÓN</Text>
+                    <Text style={s.clientName}>{clientAttention || "—"}</Text>
+                    {clientPhone ? <Text style={s.clientSmall}>{clientPhone}</Text> : null}
+                    {clientEmail ? <Text style={s.clientSmall}>{clientEmail}</Text> : null}
+                  </View>
+                </View>
+
+                {/* ── REFERENCE ───────────────────────────────────────── */}
+                <View style={s.refWrap}>
+                  <View style={s.refRow}>
+                    <View style={s.refLeft}>
+                      <Text style={s.refLabel}>REFERENCIA</Text>
+                      <Text style={s.refValue}>{reference || "—"}</Text>
+                    </View>
+                    <Text style={s.refCurrency}>Moneda: {currencyLabel}</Text>
+                  </View>
+                  <Text style={s.intro}>
+                    Estimados señores: en atención a su amable solicitud, nos es grato ofrecerles lo siguiente.
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <>
+                {/* ── COMPACT HEADER ──────────────────────────────────── */}
+                <View style={s.chdr}>
+                  <View style={{ flexDirection: "row", alignItems: "center", flex: 1, paddingRight: 12 }}>
+                    <Logo src={logoBase64} big={false} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.cbrand}>Sylvia&apos;s House</Text>
+                      <Text style={s.csub}>{compactSubShort}</Text>
+                    </View>
+                  </View>
+                  <View>
+                    <Text style={s.cnum}>Cotización N° {quoteNumber}</Text>
+                    <Text style={s.ccont}>Continuación · {issue}</Text>
+                  </View>
+                </View>
+                <View style={s.ccoral} />
+              </>
+            )}
+
+            {/* ── ITEMS TABLE ─────────────────────────────────────────── */}
+            <View style={[s.tableWrap, { paddingTop: si === 0 ? 10.5 : 16.5 }]}>
+              <View style={s.table}>
+                {sh.items.length > 0 || si === 0 ? <TableHeader /> : null}
+                {sh.vienen !== null ? (
+                  <View style={[s.vienenBar, sh.items.length === 0
+                    ? { borderRadius: 6.75 }
+                    : { borderBottomWidth: 0.75, borderColor: LINE }]}>
+                    <Text style={s.barText}>
+                      Vienen de la hoja {si} · ítems 1 al {sh.vienenUpTo}
+                    </Text>
+                    <Text>
+                      <Text style={s.barAmountLabel}>Vienen  </Text>
+                      <Text style={s.barAmount}>{fmt(sh.vienen, sym)}</Text>
+                    </Text>
+                  </View>
+                ) : null}
+                {sh.items.map((it, k) => (
+                  <ItemRow key={it.id ?? `${sh.firstIdx + k}`} it={it} idx={sh.firstIdx + k} sym={sym} />
+                ))}
+                {sh.van !== null ? (
+                  <View style={s.contBar}>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                      <Text style={s.barText}>Continúa en la hoja {si + 2}</Text>
+                      <Svg width={9} height={7} viewBox="0 0 12 10" style={{ marginLeft: 4 }}>
+                        <Path d="M0 5 H10 M6 1 L10.5 5 L6 9" stroke={TEXT2} strokeWidth={1.6} fill="none" />
+                      </Svg>
+                    </View>
+                    <Text>
+                      <Text style={s.barAmountLabel}>Van  </Text>
+                      <Text style={s.barAmount}>{fmt(sh.van, sym)}</Text>
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-            );
-          });
-        })()}
+            </View>
 
-        {/* ── CONDITIONS + TOTALS ───────────────────────────────────────── */}
-        <View style={s.bottom} wrap={false}>
-          <View style={s.condBox}>
-            <Text style={s.condTitle}>CONDICIONES COMERCIALES</Text>
-            {paymentTerms
-              ? <Text style={s.condLine}><Text style={s.label}>Forma de Pago: </Text>{paymentTerms}</Text>
-              : null}
-            {deliveryTime
-              ? <Text style={s.condLine}><Text style={s.label}>Tiempo de Entrega: </Text>{deliveryTime}</Text>
-              : null}
-            {offerValidity
-              ? <Text style={s.condLine}><Text style={s.label}>Validez de Oferta: </Text>{offerValidity}</Text>
-              : null}
-            {deliveryPlace
-              ? <Text style={s.condLine}><Text style={s.label}>Lugar de Entrega: </Text>{deliveryPlace}</Text>
-              : null}
+            {sh.isLast ? (
+              <>
+                {/* ── CONDITIONS + TOTALS ─────────────────────────────── */}
+                <View style={s.sumRow} wrap={false}>
+                  <View style={s.condCol}>
+                    {conds.length > 0 ? (
+                      <>
+                        <Text style={s.label}>CONDICIONES COMERCIALES</Text>
+                        {conds.some(c => !c.wide) ? (
+                          <View style={s.condBoxes}>
+                            {conds.filter(c => !c.wide).map((c, k) => (
+                              <View key={c.label} style={[s.condBox, { flex: 1 }, k > 0 ? { marginLeft: 6 } : {}]}>
+                                <Text style={s.condLabel}>{c.label}</Text>
+                                <Text style={s.condValue}>{c.value}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        ) : null}
+                        {conds.filter(c => c.wide).map(c => (
+                          <View key={c.label} style={[s.condBox, { marginTop: 6 }]}>
+                            <Text style={s.condLabel}>{c.label}</Text>
+                            <Text style={s.condValue}>{c.value}</Text>
+                          </View>
+                        ))}
+                      </>
+                    ) : null}
+                  </View>
+                  <View style={s.totCol}>
+                    <View style={s.totRow}>
+                      <Text style={s.totLabel}>
+                        Subtotal ({items.length} {items.length === 1 ? "ítem" : "ítems"})
+                      </Text>
+                      <Text style={s.totValue}>{fmt(subtotal, sym)}</Text>
+                    </View>
+                    <View style={[s.totRow, { borderBottomWidth: 0.75, borderColor: SOFT_LINE }]}>
+                      <Text style={s.totLabel}>IGV (18%)</Text>
+                      <Text style={s.totValue}>{fmt(igv, sym)}</Text>
+                    </View>
+                    <View style={s.totalBox}>
+                      <Text style={s.totalLabel}>Total</Text>
+                      <Text style={s.totalValue}>{fmt(total, sym)}</Text>
+                    </View>
+                    <Text style={s.words}>{amountInWords(total, currency)}</Text>
+                  </View>
+                </View>
+
+                <View style={{ flexGrow: 1 }} />
+
+                {/* ── ADVISOR + BANKS ─────────────────────────────────── */}
+                {hasAdvisor || banks.length > 0 ? (
+                  <View style={[s.infoRow, { marginTop: 12 }]} wrap={false}>
+                    {hasAdvisor ? (
+                      <View style={[s.infoBox, { flex: 1, marginRight: banks.length ? 9 : 0 }]}>
+                        <Text style={s.label}>ASESORA DE VENTAS</Text>
+                        {company.advisor_name ? <Text style={s.infoName}>{company.advisor_name}</Text> : null}
+                        {company.advisor_role ? <Text style={s.infoSmall}>{company.advisor_role}</Text> : null}
+                        {company.advisor_phone || company.email ? (
+                          <Text style={s.infoSmall}>
+                            {[company.advisor_phone, company.email].filter(Boolean).join(" · ")}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {banks.length > 0 ? (
+                      <View style={[s.infoBox, { flex: 1.6 }]}>
+                        <Text style={s.label}>DATOS BANCARIOS</Text>
+                        {banks.map((b, k) => (
+                          <View key={k} style={s.bankRow}>
+                            <Text style={s.bankName}>{b.banco}</Text>
+                            <Text style={s.bankData}>{bankLine(b)}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {/* ── BRANDS ──────────────────────────────────────────── */}
+                {visibleBrands.length > 0 ? (
+                  <View style={s.brands} wrap={false}>
+                    {visibleBrands.map(b => (
+                      <View key={b.name} style={s.brandCell}>
+                        <Image src={b.logoBase64!} style={s.brandImg} />
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                <View style={{ height: 12 }} />
+              </>
+            ) : null}
           </View>
-          <View style={s.totalsBox}>
-            <View style={s.totalRow}>
-              <Text>Sub-Total:</Text>
-              <Text>{fmt(subtotal, sym)}</Text>
-            </View>
-            <View style={s.totalRow}>
-              <Text>I.G.V. (18%):</Text>
-              <Text>{fmt(igv, sym)}</Text>
-            </View>
-            <View style={s.totalFinal}>
-              <Text style={s.totalFinalText}>Total:</Text>
-              <Text style={s.totalFinalText}>{fmt(total, sym)}</Text>
-            </View>
+
+          {/* ── FOOTER ────────────────────────────────────────────────── */}
+          <View style={s.footer}>
+            <Text style={s.footText}>Sylvia&apos;s House · Concesionario de alimentos</Text>
+            <Text style={s.footText}>Cotización N° {quoteNumber} · Hoja {si + 1} de {N}</Text>
           </View>
-        </View>
-
-        {/* ── FOOTER: ADVISOR + BANKS ───────────────────────────────────── */}
-        <View style={s.footer} wrap={false}>
-          {(company.advisor_name || company.advisor_role || company.advisor_phone) && (
-            <View style={s.footerAdvisor}>
-              <Text style={s.footerTitle}>Asesor de Ventas</Text>
-              {company.advisor_name && (
-                <Text style={[s.footerText, { fontFamily: "Helvetica-Bold" }]}>
-                  {company.advisor_name}
-                </Text>
-              )}
-              {company.advisor_role && <Text style={s.footerText}>{company.advisor_role}</Text>}
-              {company.advisor_phone && (
-                <Text style={s.footerText}>Tel: {company.advisor_phone}</Text>
-              )}
-            </View>
-          )}
-          {company.bank_accounts.length > 0 && (
-            <View style={s.footerBanks}>
-              <Text style={s.footerTitle}>Datos Bancarios</Text>
-              {company.bank_accounts.map((acc, i) => (
-                <Text key={i} style={s.footerText}>
-                  {acc.banco} | Cta. {acc.cuenta} | CCI {acc.cci} | {acc.moneda}
-                </Text>
-              ))}
-            </View>
-          )}
-        </View>
-
-        {/* ── BRAND LOGO BAND ───────────────────────────────────────────── */}
-        {visibleBrands.length > 0 && (
-          <View style={s.brandBand} wrap={false}>
-            {visibleBrands.map(b => (
-              <Image key={b.name} src={b.logoBase64!} style={s.brandLogo} />
-            ))}
-          </View>
-        )}
-
-      </Page>
+        </Page>
+      ))}
     </Document>
   );
 }
