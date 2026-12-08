@@ -8,9 +8,16 @@ import {
   Text,
   Image,
   StyleSheet,
+  Font,
   Svg,
   Path,
 } from "@react-pdf/renderer";
+import {
+  METRIC_CHARS, W_SANS, W_SANSBOLD, W_MONO,
+} from "./quoteFontMetrics";
+import {
+  fmt, fmtQty, formatDate, validUntil, amountInWords, itemDetail, bankLine,
+} from "./quoteFormat";
 
 export interface QuoteItem {
   id: string;
@@ -92,11 +99,27 @@ const ON_DARK    = "#FFF6EE";
 const ON_DARK_2  = "#D9C6B6";
 const FOOT_TEXT  = "#E9DACC";
 
-// Built-in PDF fonts (no network needed to render).
-const SANS  = "Helvetica";
-const SANSB = "Helvetica-Bold";
-const SERIF = "Times-Bold";
-const MONO  = "Courier-Bold";
+// ── Design fonts, embedded in the PDF (files in public/fonts/quote, OFL) ───
+// Browser: served from /fonts/quote. Node (scripts/tests): QUOTE_FONT_DIR.
+const SANS  = "QFigtree";
+const SANSS = "QFigtree-SemiBold";
+const SANSB = "QFigtree-Bold";
+const SERIF = "QYoungSerif";
+const MONO  = "QJetBrainsMono";
+
+const FONT_BASE =
+  typeof window !== "undefined"
+    ? `${window.location.origin}/fonts/quote`
+    : (process.env.QUOTE_FONT_DIR ?? "public/fonts/quote");
+
+Font.register({ family: SANS,  src: `${FONT_BASE}/Figtree-Regular.ttf` });
+Font.register({ family: SANSS, src: `${FONT_BASE}/Figtree-SemiBold.ttf` });
+Font.register({ family: SANSB, src: `${FONT_BASE}/Figtree-Bold.ttf` });
+Font.register({ family: SERIF, src: `${FONT_BASE}/YoungSerif-Regular.ttf` });
+Font.register({ family: MONO,  src: `${FONT_BASE}/JetBrainsMono-Medium.ttf` });
+// Break lines only between words (no automatic hyphens): keeps the
+// page-break estimates exact and avoids split words in descriptions.
+Font.registerHyphenationCallback((word) => [word]);
 
 // ── Geometry (pt). The design is 794px wide → 1px = 0.75pt on A4. ─────────
 const PAGE_W   = 595.28;
@@ -123,6 +146,7 @@ const s = StyleSheet.create({
   page: {
     fontFamily: SANS,
     fontSize: F.body,
+    lineHeight: LH,
     color: INK,
     backgroundColor: "#FFFFFF",
   },
@@ -145,14 +169,14 @@ const s = StyleSheet.create({
   },
   logoImg: { width: 58, height: 58, objectFit: "contain" },
   logoFallback: { fontFamily: SERIF, fontSize: 20, color: INK },
-  brandName: { fontFamily: SERIF, fontSize: 17, color: ON_DARK },
-  brandTag: { fontFamily: SANSB, fontSize: 7.5, color: PEACH, letterSpacing: 0.6, marginTop: 2 },
+  brandName: { fontFamily: SERIF, fontSize: 16.5, color: ON_DARK, lineHeight: 1.1 },
+  brandTag: { fontFamily: SANSB, fontSize: 7.5, color: PEACH, letterSpacing: 0.6, marginTop: 1.5 },
   hdrInfo: { fontSize: 8.25, color: ON_DARK_2, lineHeight: 1.5, marginTop: 4.5 },
   quoteBox: {
     borderWidth: 1.1, borderColor: CORAL_SOFT, borderRadius: 9,
     paddingVertical: 9, paddingHorizontal: 13.5, alignItems: "flex-end",
   },
-  quoteTitle: { fontFamily: SERIF, fontSize: 19.5, color: ON_DARK },
+  quoteTitle: { fontFamily: SERIF, fontSize: 19.5, color: ON_DARK, lineHeight: 1 },
   quoteNum: { fontFamily: MONO, fontSize: 10.5, color: PEACH, marginTop: 4.5 },
   quoteDate: { fontSize: 8.25, color: ON_DARK_2, marginTop: 1.5 },
   coral: { height: 4.5, backgroundColor: CORAL },
@@ -171,7 +195,7 @@ const s = StyleSheet.create({
     alignItems: "center", justifyContent: "center", marginRight: 9,
   },
   clogoImg: { width: 28.5, height: 28.5, objectFit: "contain" },
-  cbrand: { fontFamily: SERIF, fontSize: 12, color: ON_DARK },
+  cbrand: { fontFamily: SERIF, fontSize: 12, color: ON_DARK, lineHeight: 1.15 },
   csub: { fontSize: 7.5, color: ON_DARK_2, marginTop: 1 },
   cnum: { fontFamily: MONO, fontSize: 9.75, color: PEACH, textAlign: "right" },
   ccont: { fontSize: 7.5, color: ON_DARK_2, textAlign: "right", marginTop: 1.5 },
@@ -186,7 +210,7 @@ const s = StyleSheet.create({
   attnCol: { flex: 1 },
   label: { fontFamily: SANSB, fontSize: 7.5, letterSpacing: 0.75, color: MUTED, marginBottom: 2.25 },
   clientName: { fontFamily: SANSB, fontSize: 10.5, lineHeight: LH },
-  clientMono: { fontFamily: "Courier", fontSize: 8.25, color: TEXT3, marginTop: 2.25 },
+  clientMono: { fontFamily: MONO, fontSize: 8.25, color: TEXT3, marginTop: 2.25 },
   clientSmall: { fontSize: 8.25, color: TEXT2, lineHeight: 1.45, marginTop: 2.25 },
 
   // ── Reference ───────────────────────────────────────────────────────────
@@ -205,7 +229,7 @@ const s = StyleSheet.create({
     flexDirection: "row", backgroundColor: TH_BG,
     borderTopLeftRadius: 6.75, borderTopRightRadius: 6.75,
   },
-  thCell: { fontFamily: SANSB, fontSize: 9, color: ON_DARK, paddingVertical: 6.75, paddingHorizontal: CELL_PX },
+  thCell: { fontFamily: SANSS, fontSize: 9, color: ON_DARK, paddingVertical: 6.75, paddingHorizontal: CELL_PX },
   tr: { flexDirection: "row", borderTopWidth: 0.75, borderColor: ROW_LINE },
   td: { fontSize: 9, paddingVertical: CELL_PY, paddingHorizontal: CELL_PX, lineHeight: LH },
   tdN: { color: MUTED, textAlign: "center" },
@@ -221,7 +245,7 @@ const s = StyleSheet.create({
     flexDirection: "row", justifyContent: "space-between", alignItems: "center",
     paddingVertical: 6.75, paddingHorizontal: 9, backgroundColor: CREAM,
   },
-  barText: { fontFamily: SANSB, fontSize: 8.25, color: TEXT2 },
+  barText: { fontFamily: SANSS, fontSize: 8.25, color: TEXT2 },
   barAmountLabel: { fontSize: 9, color: MUTED },
   barAmount: { fontFamily: SANSB, fontSize: 9, marginLeft: 6 },
 
@@ -245,7 +269,7 @@ const s = StyleSheet.create({
     backgroundColor: CORAL,
   },
   totalLabel: { fontFamily: SANSB, fontSize: 9.75, color: "#FFFFFF" },
-  totalValue: { fontFamily: SERIF, fontSize: 16.5, color: "#FFFFFF" },
+  totalValue: { fontFamily: SERIF, fontSize: 16.5, color: "#FFFFFF", lineHeight: 1.1 },
   words: { fontSize: 7.5, color: MUTED, textAlign: "right", marginTop: 4.5, lineHeight: LH },
 
   // ── Advisor + banks ─────────────────────────────────────────────────────
@@ -255,7 +279,7 @@ const s = StyleSheet.create({
   infoSmall: { fontSize: 8.25, color: TEXT2, marginTop: 2.25, lineHeight: LH },
   bankRow: { flexDirection: "row", marginTop: 3, alignItems: "flex-start" },
   bankName: { fontFamily: SANSB, fontSize: 8.25, width: 62, lineHeight: LH },
-  bankData: { fontFamily: "Courier", fontSize: 7.5, color: TEXT3, flex: 1, lineHeight: LH },
+  bankData: { fontFamily: MONO, fontSize: 7.5, color: TEXT3, flex: 1, lineHeight: LH },
 
   // ── Brands ──────────────────────────────────────────────────────────────
   brands: {
@@ -275,92 +299,27 @@ const s = StyleSheet.create({
   footText: { fontSize: 7.5, color: FOOT_TEXT },
 });
 
-// ── Formatting helpers (presentation only; values come from props) ────────
-function fmtNum(n: number) {
-  const [ent, dec] = Math.abs(n).toFixed(2).split(".");
-  return `${n < 0 ? "-" : ""}${ent.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${dec}`;
-}
-function fmt(n: number, sym: string) { return `${sym} ${fmtNum(n)}`; }
-function fmtQty(n: number) { return Number.isInteger(n) ? String(n) : n.toString(); }
-
-function formatDate(d: string) {
-  if (!d) return "";
-  const [y, m, day] = d.split("-");
-  return `${day}/${m}/${y}`;
-}
-
-/** "7 días" → issue date + 7, shown as dd/mm. Anything else → null. */
-function validUntil(issueDate: string, offerValidity: string): string | null {
-  const m = /^\s*(\d{1,3})\s*d[ií]as?\b/i.exec(offerValidity ?? "");
-  const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issueDate ?? "");
-  if (!m || !p) return null;
-  const d = new Date(Date.UTC(+p[1], +p[2] - 1, +p[3] + Number(m[1])));
-  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-// ── Amount in words ("Son: … con 50/100 soles") ───────────────────────────
-const U = ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
-  "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
-  "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis",
-  "veintisiete", "veintiocho", "veintinueve"];
-const D = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
-const C = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos",
-  "setecientos", "ochocientos", "novecientos"];
-const w99 = (n: number) => (n < 30 ? U[n] : D[Math.floor(n / 10)] + (n % 10 ? " y " + U[n % 10] : ""));
-const w999 = (n: number) =>
-  n === 100 ? "cien" : n > 100 ? C[Math.floor(n / 100)] + (n % 100 ? " " + w99(n % 100) : "") : w99(n);
-const apocope = (t: string) => t.replace(/veintiuno$/, "veintiún").replace(/uno$/, "un");
-function words(n: number): string {
-  if (n === 0) return "cero";
-  const mill = Math.floor(n / 1_000_000);
-  const thou = Math.floor((n % 1_000_000) / 1000);
-  const rest = n % 1000;
-  const out: string[] = [];
-  if (mill) out.push(mill === 1 ? "un millón" : apocope(words(mill)) + " millones");
-  if (thou) out.push(thou === 1 ? "mil" : apocope(w999(thou)) + " mil");
-  if (rest) out.push(w999(rest));
-  return out.join(" ");
-}
-function amountInWords(total: number, currency: string) {
-  const cents = Math.round(Math.abs(total) * 100);
-  const ent = Math.floor(cents / 100);
-  const w = words(ent);
-  const unit = currency === "USD" ? "dólares americanos" : "soles";
-  return `Son: ${w.charAt(0).toUpperCase()}${w.slice(1)} con ${String(cents % 100).padStart(2, "0")}/100 ${unit}`;
-}
-
-// ── Text measuring (Helvetica AFM widths, per 1000 em) ─────────────────────
-const LOWER_R = [556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500];
-const LOWER_B = [556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500];
-const UPPER   = [667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611];
-const UPPER_B = [722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611];
-function charW(ch: string, bold: boolean): number {
-  const c = ch.normalize("NFD")[0] ?? ch;
-  const code = c.charCodeAt(0);
-  if (code >= 97 && code <= 122) return (bold ? LOWER_B : LOWER_R)[code - 97];
-  if (code >= 65 && code <= 90) return (bold ? UPPER_B : UPPER)[code - 65];
-  if (code >= 48 && code <= 57) return 556;
-  if (" ,.;:'!|ijl".includes(c)) return 278;
-  if ("()-/[]".includes(c)) return 333;
-  if (c === "%" ) return 889;
-  if (c === "@" ) return 1015;
-  return 600;
-}
-function textW(t: string, size: number, bold: boolean) {
+// ── Text measuring (advance widths of the embedded fonts, per 1000 em) ──
+type Metric = { w: number[]; fallback: number };
+const CHAR_IDX = new Map([...METRIC_CHARS].map((c, i) => [c, i] as const));
+function textW(t: string, size: number, m: Metric) {
   let w = 0;
-  for (const ch of t) w += charW(ch, bold);
-  return (w / 1000) * size * 1.03;
+  for (const ch of t) {
+    const i = CHAR_IDX.get(ch);
+    w += i === undefined ? m.fallback : m.w[i];
+  }
+  return (w / 1000) * size * 1.02;
 }
 /** Estimated number of wrapped lines for `text` in a box `width` pt wide. */
-function lineCount(text: string, width: number, size: number, bold = false): number {
+function lineCount(text: string, width: number, size: number, m: Metric = W_SANS): number {
   if (!text) return 0;
   const avail = width * 0.97;
-  const spaceW = textW(" ", size, bold);
+  const spaceW = textW(" ", size, m);
   let lines = 0;
   for (const para of String(text).split(/\r?\n/)) {
     let n = 1, cur = 0;
     for (const word of para.split(/\s+/).filter(Boolean)) {
-      let ww = textW(word, size, bold);
+      let ww = textW(word, size, m);
       if (cur > 0 && cur + spaceW + ww <= avail) { cur += spaceW + ww; continue; }
       if (cur > 0) { n++; cur = 0; }
       while (ww > avail) { ww -= avail; n++; }
@@ -373,19 +332,16 @@ function lineCount(text: string, width: number, size: number, bold = false): num
 const lh = (size: number, lines: number, k = LH) => size * k * lines;
 
 // ── Height estimates (pt) ──────────────────────────────────────────────────
-function itemDetail(it: QuoteItem) {
-  return [it.productType, it.brandName].map(x => (x ?? "").trim()).filter(Boolean).join(" · ");
-}
 function itemH(it: QuoteItem) {
-  const t = lh(F.title, Math.max(1, lineCount(it.description, DESC_W, F.title, true)));
+  const t = lh(F.title, Math.max(1, lineCount(it.description, DESC_W, F.title, W_SANSBOLD)));
   const det = itemDetail(it);
   const d = det ? 0.75 + lh(F.detail, lineCount(det, DESC_W, F.detail)) : 0;
   return CELL_PY * 2 + t + d + 0.75;
 }
 
-const TABLE_TH_H  = 6.75 * 2 + F.body * 1.2 + 1;
-const CONT_BAR_H  = 7.5 * 2 + F.body * 1.2 + 1.5;
-const VIENEN_H    = 6.75 * 2 + F.body * 1.2 + 1;
+const TABLE_TH_H  = 6.75 * 2 + F.body * LH + 1;
+const CONT_BAR_H  = 7.5 * 2 + F.body * LH + 1.5;
+const VIENEN_H    = 6.75 * 2 + F.body * LH + 1;
 const COMPACT_H   = 10.5 * 2 + 33 + 3;
 
 function fullHeaderH(p: QuotePDFProps) {
@@ -394,16 +350,16 @@ function fullHeaderH(p: QuotePDFProps) {
   const rightW = (INNER_W - 27 - 21) * 0.4;
   const left =
     lh(7.5, 1) + 2.25 +
-    lh(10.5, Math.max(1, lineCount(p.clientBusinessName, leftW, 10.5, true))) +
+    lh(10.5, Math.max(1, lineCount(p.clientBusinessName, leftW, 10.5, W_SANSBOLD))) +
     (p.clientRuc ? 2.25 + lh(8.25, 1) : 0) +
     (p.clientAddress ? 2.25 + lh(8.25, lineCount(p.clientAddress, leftW, 8.25), 1.45) : 0);
   const right =
     lh(7.5, 1) + 2.25 +
-    lh(10.5, Math.max(1, lineCount(p.clientAttention || "—", rightW, 10.5, true))) +
+    lh(10.5, Math.max(1, lineCount(p.clientAttention || "—", rightW, 10.5, W_SANSBOLD))) +
     (p.clientPhone ? 2.25 + lh(8.25, lineCount(p.clientPhone, rightW, 8.25), 1.45) : 0) +
     (p.clientEmail ? 2.25 + lh(8.25, lineCount(p.clientEmail, rightW, 8.25), 1.45) : 0);
   const client = 18 + 13.5 * 2 + Math.max(left, right);
-  const ref = 15 + lh(11.25, Math.max(1, lineCount(p.reference || "—", INNER_W - 150, 11.25, true)))
+  const ref = 15 + lh(11.25, Math.max(1, lineCount(p.reference || "—", INNER_W - 150, 11.25, W_SANSBOLD)))
     + 4.5 + lh(9, 1);
   return hdr + client + ref;
 }
@@ -415,26 +371,22 @@ function finalH(p: QuotePDFProps, conds: Cond[], hasAdvisor: boolean, brandCount
   const wide = conds.filter(c => c.wide);
   const boxW = rowBoxes.length ? (INNER_W - 195 - 21 - 6 * (rowBoxes.length - 1)) / rowBoxes.length - 18 : 0;
   const rowH = rowBoxes.length
-    ? boxH + Math.max(...rowBoxes.map(c => lh(9, Math.max(1, lineCount(c.value, boxW, 9, true)))))
+    ? boxH + Math.max(...rowBoxes.map(c => lh(9, Math.max(1, lineCount(c.value, boxW, 9, W_SANSBOLD)))))
     : 0;
-  const wideH = wide.reduce((a, c) => a + 6 + boxH + lh(9, Math.max(1, lineCount(c.value, INNER_W - 195 - 21 - 18, 9, true))), 0);
+  const wideH = wide.reduce((a, c) => a + 6 + boxH + lh(9, Math.max(1, lineCount(c.value, INNER_W - 195 - 21 - 18, 9, W_SANSBOLD))), 0);
   const left = conds.length ? lh(7.5, 1) + 7.5 + rowH + wideH : 0;
   const right = (4.5 * 2 + lh(9, 1)) * 2 + 7.5 + 9 * 2 + 16.5 * 1.25 + 4.5 + lh(7.5, 3);
   const sum = 13.5 + Math.max(left, right);
   // advisor + banks
   const banks = p.company.bank_accounts ?? [];
   const bankH = banks.length
-    ? 10.5 * 2 + lh(7.5, 1) + banks.reduce((a, b) => a + 3 + lh(7.5, lineCount(bankLine(b), INNER_W * 0.6 - 21 - 62, 7.5)), 0)
+    ? 10.5 * 2 + lh(7.5, 1) + banks.reduce((a, b) => a + 3 + lh(7.5, lineCount(bankLine(b), INNER_W * 0.6 - 21 - 62, 7.5, W_MONO)), 0)
     : 0;
   const advH = hasAdvisor ? 10.5 * 2 + lh(7.5, 1) + 13 + lh(8.25, 3) + 5 : 0;
   const info = banks.length || hasAdvisor ? 12 + Math.max(bankH, advH) : 0;
   const brandRows = Math.ceil(brandCount / 8);
   const brands = brandRows ? 12 + 9 * 2 + brandRows * 28.5 + 0.75 : 0;
   return sum + info + brands + 12;
-}
-
-function bankLine(b: BankAccount) {
-  return [b.cuenta ? `Cta. ${b.cuenta}` : "", b.cci ? `CCI ${b.cci}` : "", b.moneda].filter(Boolean).join(" · ");
 }
 
 interface Cond { label: string; value: string; wide?: boolean }
@@ -655,7 +607,7 @@ export function QuotePDFDocument(props: QuotePDFProps) {
                   <View style={[s.vienenBar, sh.items.length === 0
                     ? { borderRadius: 6.75 }
                     : { borderBottomWidth: 0.75, borderColor: LINE }]}>
-                    <Text style={[s.barText, { fontFamily: SANS }]}>
+                    <Text style={s.barText}>
                       Vienen de la hoja {si} · ítems 1 al {sh.vienenUpTo}
                     </Text>
                     <Text>
@@ -670,7 +622,7 @@ export function QuotePDFDocument(props: QuotePDFProps) {
                 {sh.van !== null ? (
                   <View style={s.contBar}>
                     <View style={{ flexDirection: "row", alignItems: "center" }}>
-                      <Text style={[s.barText, { fontFamily: SANS }]}>Continúa en la hoja {si + 2}</Text>
+                      <Text style={s.barText}>Continúa en la hoja {si + 2}</Text>
                       <Svg width={9} height={7} viewBox="0 0 12 10" style={{ marginLeft: 4 }}>
                         <Path d="M0 5 H10 M6 1 L10.5 5 L6 9" stroke={TEXT2} strokeWidth={1.6} fill="none" />
                       </Svg>
