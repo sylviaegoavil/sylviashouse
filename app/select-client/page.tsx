@@ -12,6 +12,13 @@ interface ClientStats {
   workers: number;
 }
 
+/** "Sylvia Egoavil" → "Sylvia"; no name → by role ("admin") or generic. */
+function greetingName(fullName: string | null | undefined, role: string): string | null {
+  const first = (fullName ?? "").trim().split(/s+/)[0];
+  if (first) return first;
+  return role === "super_admin" || role === "client_admin" ? "admin" : null;
+}
+
 /** The client saved in the cookie (the user's last choice), if any. */
 function lastChosenClientId(): string | null {
   if (typeof document === "undefined") return null;
@@ -27,6 +34,7 @@ export default function SelectClientPage() {
   const [lastId, setLastId] = useState<string | null>(null);
 
   const activeClients = clients.filter((c) => c.is_active);
+  const name = greetingName(profile?.full_name, profile?.role ?? "");
 
   useEffect(() => {
     if (loading) return;
@@ -57,14 +65,16 @@ export default function SelectClientPage() {
 
   if (loading || !profile || activeClients.length <= 1) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="flex flex-1 items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" style={{ color: C.muted }} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16" style={{ fontFamily: FONT.sans, color: C.ink }}>
+    // Full screen (no sidebar), content centered both ways; footer below.
+    <div className="flex flex-1 items-center justify-center px-4 py-12" style={{ fontFamily: FONT.sans, color: C.ink }}>
+    <div className="w-full max-w-3xl">
       <div className="mb-10 text-center">
         <span
           className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
@@ -73,7 +83,7 @@ export default function SelectClientPage() {
           <Building2 className="h-7 w-7" />
         </span>
         <h1 className="m-0 leading-[1.1]" style={{ fontFamily: FONT.serif, fontSize: "clamp(28px, 3.2vw, 40px)" }}>
-          ¿Con qué cliente vas a trabajar?
+          {name ? `Hola ${name}, ¿con quién trabajamos hoy?` : "Hola, ¿con quién trabajamos hoy?"}
         </h1>
         <p className="mt-1.5 text-[15px]" style={{ color: C.mutedStrong }}>
           Puedes cambiarlo cuando quieras desde el menú, sin volver a iniciar sesión.
@@ -144,6 +154,7 @@ export default function SelectClientPage() {
           );
         })}
       </div>
+    </div>
     </div>
   );
 }

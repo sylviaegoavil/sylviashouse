@@ -145,8 +145,10 @@ const ROLE_LABEL: Record<Role, string> = {
 // Sidebar layout (row) when there is a profile; plain column otherwise
 // (login / no-profile bar), so the minimal top bar keeps working as before.
 
-// Public routes render bare (no sidebar, no client selector, no menu).
-const PUBLIC_PATHS = ["/login"];
+// Bare routes render full screen with only the footer (no sidebar, no menu):
+// the login, and the client selector (no client chosen yet; it still needs a
+// session, which the middleware enforces).
+const PUBLIC_PATHS = ["/login", "/select-client"];
 
 export function isPublicPath(pathname: string | null): boolean {
   if (!pathname) return false;
