@@ -58,6 +58,9 @@ export interface ExcelInput {
   // Optional "workerId|YYYY-MM-DD" keys of cells with a special-price order. When the
   // cell would otherwise be blank, it shows a visual "E" (text, never counted).
   specialCells?: string[];
+  // Optional Excel notes for the ADICIONALES row: group name -> "YYYY-MM-DD" -> text.
+  // Same text as the grid tooltip of that row. Notes only — they never change any value.
+  adicionalNotes?: Record<string, Record<string, string>>;
   // Optional client shown in the sheet headers ("Cliente · RUC …").
   client?: { name: string; ruc: string | null } | null;
 }
@@ -287,7 +290,8 @@ function buildDetailSheet(
   specialCells?: string[],
   brand?: BrandInfo,
   wb?: ExcelJS.Workbook,
-  specialPrices: number[] = []
+  specialPrices: number[] = [],
+  adicionalNotes: Record<string, string> = {}
 ) {
   const specialSet = new Set(specialCells ?? []);
   const days = getDaysInMonth(year, month);
@@ -440,6 +444,8 @@ function buildDetailSheet(
     const ds = dateStr(year, month, d);
     const val = adicionales[ds] || 0;
     adicRowEl.getCell(dayCol(d)).value = val > 0 ? val : null;
+    // Note with the grid tooltip text (only where the grid shows one).
+    if (val > 0 && adicionalNotes[ds]) adicRowEl.getCell(dayCol(d)).note = adicionalNotes[ds];
     adicTotal += val;
     dayTotals[d - 1] += val;
   }
@@ -805,11 +811,11 @@ export async function generateExcelAPT(input: ExcelInput): Promise<Buffer> {
 
   // Sheet 2: ALMUERZOS APT
   const wsAlmuerzos = wb.addWorksheet("ALMUERZOS APT");
-  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, aptAlmuerzosWorkers, aptAlmuerzosOrders, adicAlmuerzos, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "APT ALMUERZOS"));
+  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, aptAlmuerzosWorkers, aptAlmuerzosOrders, adicAlmuerzos, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "APT ALMUERZOS"), input.adicionalNotes?.["APT ALMUERZOS"]);
 
   // Sheet 3: CENAS APT
   const wsCenas = wb.addWorksheet("CENAS APT");
-  buildDetailSheet(wsCenas, "CENAS", year, month, aptCenasWorkers, aptCenasOrders, adicCenas, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "APT CENAS"));
+  buildDetailSheet(wsCenas, "CENAS", year, month, aptCenasWorkers, aptCenasOrders, adicCenas, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "APT CENAS"), input.adicionalNotes?.["APT CENAS"]);
 
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
@@ -870,11 +876,11 @@ export async function generateExcelProduccion(input: ExcelInput): Promise<Buffer
 
   // Sheet 2: PRODUCCION detail
   const wsProduccion = wb.addWorksheet("PRODUCCION");
-  buildDetailSheet(wsProduccion, "ALMUERZOS", year, month, prodWorkers, prodOrders, adicProd, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PRODUCCION"));
+  buildDetailSheet(wsProduccion, "ALMUERZOS", year, month, prodWorkers, prodOrders, adicProd, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PRODUCCION"), input.adicionalNotes?.["PRODUCCION"]);
 
   // Sheet 3: STAFF detail
   const wsStaff = wb.addWorksheet("STAFF");
-  buildDetailSheet(wsStaff, "ALMUERZOS", year, month, staffWorkers, staffOrders, adicStaff, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "STAFF"));
+  buildDetailSheet(wsStaff, "ALMUERZOS", year, month, staffWorkers, staffOrders, adicStaff, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "STAFF"), input.adicionalNotes?.["STAFF"]);
 
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
@@ -924,11 +930,11 @@ export async function generateExcelPatio(input: ExcelInput): Promise<Buffer> {
 
   // Sheet 2: ALMUERZOS PATIO
   const wsAlmuerzos = wb.addWorksheet("ALMUERZOS PATIO");
-  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, patioAlmuerzosWorkers, patioAlmuerzosOrders, adicAlmuerzos, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PATIO ALMUERZOS"));
+  buildDetailSheet(wsAlmuerzos, "ALMUERZOS", year, month, patioAlmuerzosWorkers, patioAlmuerzosOrders, adicAlmuerzos, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PATIO ALMUERZOS"), input.adicionalNotes?.["PATIO ALMUERZOS"]);
 
   // Sheet 3: CENAS PATIO
   const wsCenas = wb.addWorksheet("CENAS PATIO");
-  buildDetailSheet(wsCenas, "CENAS", year, month, patioCenasWorkers, patioCenasOrders, adicCenas, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PATIO CENAS"));
+  buildDetailSheet(wsCenas, "CENAS", year, month, patioCenasWorkers, patioCenasOrders, adicCenas, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PATIO CENAS"), input.adicionalNotes?.["PATIO CENAS"]);
 
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);

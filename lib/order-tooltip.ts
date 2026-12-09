@@ -66,3 +66,41 @@ export function buildOrderTooltipText(cellOrders: TooltipOrder[]): string {
   }
   return lines.join("\n");
 }
+
+/**
+ * Text for one day of the ADICIONALES row (is_additional orders of that day).
+ * Shared by the grid tooltip and the Excel cell note. Returns null when the grid
+ * shows no tooltip for that cell (same rule as the grid).
+ *
+ * @param dayAdic  is_additional orders of the day
+ * @param waCount  adicionales counted outside `orders` (legacy WhatsApp counts; 0 today)
+ */
+export function buildAdicionalTooltipText(dayAdic: TooltipOrder[], waCount = 0): string | null {
+  const count = waCount + dayAdic.length;
+  // is_additional rows saved from the TXT (source='whatsapp') vs. added by hand ('manual')
+  const txtOrders = dayAdic.filter((o) => o.source === "whatsapp");
+  const manualOrders = dayAdic.filter((o) => o.source !== "whatsapp");
+  const needsTooltip = count > 0 && (
+    (waCount > 0 || txtOrders.length > 0) && manualOrders.length > 0 ||
+    dayAdic.some((o) => o.notes)
+  );
+  if (!needsTooltip) return null;
+
+  const lines: string[] = [`${count} adicional${count !== 1 ? "es" : ""}`];
+  if (waCount > 0) lines.push(`- WhatsApp: ${waCount}`);
+  if (txtOrders.length > 0) {
+    const notes = txtOrders.flatMap((o) => (o.notes ? [o.notes] : []));
+    lines.push(notes.length > 0
+      ? `- TXT: ${txtOrders.length} — ${notes.join("; ")}`
+      : `- TXT: ${txtOrders.length}`
+    );
+  }
+  if (manualOrders.length > 0) {
+    const notes = manualOrders.flatMap((o) => (o.notes ? [o.notes] : []));
+    lines.push(notes.length > 0
+      ? `- Manual: ${manualOrders.length} — ${notes.join("; ")}`
+      : `- Manual: ${manualOrders.length}`
+    );
+  }
+  return lines.join("\n");
+}
