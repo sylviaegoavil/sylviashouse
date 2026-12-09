@@ -65,3 +65,44 @@ export function itemDetail(it: { productType?: string | null; brandName?: string
 export function bankLine(b: { cuenta?: string; cci?: string; moneda?: string }) {
   return [b.cuenta ? `Cta. ${b.cuenta}` : "", b.cci ? `CCI ${b.cci}` : "", b.moneda].filter(Boolean).join(" · ");
 }
+
+/**
+ * Brand row: every logo gets the same height and its natural width, and all of
+ * them fit on ONE line. The height is the largest that makes
+ * sum(widths) + minimum gaps <= available width, capped at maxH.
+ */
+export function brandRowLayout(ratios: number[], width: number, maxH: number, minGap: number) {
+  const n = ratios.length;
+  if (n === 0) return { h: 0, widths: [] as number[] };
+  const total = ratios.reduce((a, r) => a + r, 0);
+  const h = Math.min(maxH, (width - minGap * (n - 1)) / total);
+  return { h, widths: ratios.map(r => r * h) };
+}
+
+/** Width/height of a PNG or JPEG data URL (null when it can't be read). */
+export function dataUrlRatio(dataUrl: string): number | null {
+  try {
+    const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    const bin = typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary");
+    const at = (i: number) => bin.charCodeAt(i) & 0xff;
+    const u16 = (i: number) => (at(i) << 8) | at(i + 1);
+    const u32 = (i: number) => ((at(i) << 24) >>> 0) + (at(i + 1) << 16) + (at(i + 2) << 8) + at(i + 3);
+    if (at(0) === 0x89 && bin.slice(1, 4) === "PNG") {
+      const w = u32(16), h = u32(20);
+      return w > 0 && h > 0 ? w / h : null;
+    }
+    if (at(0) === 0xff && at(1) === 0xd8) {
+      let i = 2;
+      while (i + 9 < bin.length) {
+        if (at(i) !== 0xff) { i++; continue; }
+        const m = at(i + 1);
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+          const h = u16(i + 5), w = u16(i + 7);
+          return w > 0 && h > 0 ? w / h : null;
+        }
+        i += 2 + u16(i + 2);
+      }
+    }
+  } catch { /* unreadable → caller falls back */ }
+  return null;
+}
