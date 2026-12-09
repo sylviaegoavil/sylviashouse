@@ -32,7 +32,9 @@ function LoginForm() {
         // all start from the new session. Only same-origin relative paths.
         const redirect = searchParams.get("redirect");
         // "/x" ok; "//host" and "/\host" (protocol-relative) rejected.
-        const safe = redirect && redirect.startsWith("/") && !["/", "\\"].includes(redirect.charAt(1)) ? redirect : "/";
+        // Without a specific destination, ask which client to work with first
+        // (the selector skips itself when the user has a single client).
+        const safe = redirect && redirect.startsWith("/") && !["/", "\\"].includes(redirect.charAt(1)) ? redirect : "/select-client";
         window.location.href = safe;
       }
     } catch {
