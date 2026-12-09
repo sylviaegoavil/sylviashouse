@@ -5,6 +5,7 @@ import React, { useEffect, useState } from "react";
 import localFont from "next/font/local";
 import {
   fmt, fmtQty, formatDate, validUntil, amountInWords, itemDetail, bankLine,
+  brandRowLayout,
 } from "./quoteFormat";
 
 // Same design fonts embedded in the PDF (public/fonts/quote, OFL).
@@ -84,6 +85,8 @@ const GRID = "24px minmax(0,1fr) 40px 76px 80px";
 /** Live preview with the same look as the PDF (design 3a/3b), drawn at PDF scale (1pt → 1px). */
 export function QuotePreview(p: QuotePreviewProps) {
   const [brands, setBrands] = useState<{ name: string; logo_url: string }[]>([]);
+  // Natural width/height of each logo, learned when the image loads.
+  const [ratios, setRatios] = useState<Record<string, number>>({});
   useEffect(() => {
     let alive = true;
     fetch("/api/cotizaciones/brands?active=true")
@@ -94,6 +97,9 @@ export function QuotePreview(p: QuotePreviewProps) {
       .catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // Same rule as the PDF: one row, equal height, natural widths, shrink to fit.
+  const brandRow = brandRowLayout(brands.map(b => ratios[b.name] ?? 2.5), 523, 28.5, 9);
 
   const co = p.company;
   const issue = formatDate(p.issueDate);
@@ -287,11 +293,20 @@ export function QuotePreview(p: QuotePreviewProps) {
 
       {/* ── BRANDS ────────────────────────────────────────────────── */}
       {brands.length > 0 ? (
-        <div style={{ margin: "12px 36px 0", padding: "9px 0", borderTop: `0.75px solid ${C.softLine}`, display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center" }}>
-          {brands.map(b => (
-            <div key={b.name} style={{ width: "12.5%", height: 28.5, padding: "0 3.75px", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <img src={b.logo_url} alt={b.name} style={{ maxHeight: 28.5, maxWidth: "100%", objectFit: "contain" }} />
-            </div>
+        <div style={{ margin: "12px 36px 0", padding: "9px 0", borderTop: `0.75px solid ${C.softLine}`, display: "flex", flexWrap: "nowrap", justifyContent: brands.length === 1 ? "center" : "space-between", alignItems: "center" }}>
+          {brands.map((b, k) => (
+            <img
+              key={b.name}
+              src={b.logo_url}
+              alt={b.name}
+              onLoad={(e) => {
+                const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                if (w > 0 && h > 0 && ratios[b.name] !== w / h) {
+                  setRatios(prev => ({ ...prev, [b.name]: w / h }));
+                }
+              }}
+              style={{ width: brandRow.widths[k], height: brandRow.h, objectFit: "contain", flexShrink: 0 }}
+            />
           ))}
         </div>
       ) : null}

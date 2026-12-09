@@ -17,6 +17,7 @@ import {
 } from "./quoteFontMetrics";
 import {
   fmt, fmtQty, formatDate, validUntil, amountInWords, itemDetail, bankLine,
+  brandRowLayout, dataUrlRatio,
 } from "./quoteFormat";
 
 export interface QuoteItem {
@@ -285,10 +286,8 @@ const s = StyleSheet.create({
   brands: {
     marginTop: 12, marginHorizontal: MX, paddingVertical: 9,
     borderTopWidth: 0.75, borderColor: SOFT_LINE,
-    flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center",
+    flexDirection: "row", flexWrap: "nowrap", alignItems: "center", justifyContent: "space-between",
   },
-  brandCell: { width: INNER_W / 8, height: 28.5, paddingHorizontal: 3.75, alignItems: "center", justifyContent: "center" },
-  brandImg: { maxHeight: 28.5, maxWidth: INNER_W / 8 - 7.5, objectFit: "contain" },
 
   // ── Footer ──────────────────────────────────────────────────────────────
   footer: {
@@ -364,6 +363,11 @@ function fullHeaderH(p: QuotePDFProps) {
   return hdr + client + ref;
 }
 
+// Brand row (one line, same height for all logos).
+const BRAND_MAX_H = 28.5;
+const BRAND_MIN_GAP = 9;
+const BRAND_FALLBACK_RATIO = 2.5;
+
 function finalH(p: QuotePDFProps, conds: Cond[], hasAdvisor: boolean, brandCount: number) {
   // conditions + totals row
   const boxH = 7.5 * 2 + lh(7.5, 1) + 1.5 + 1.5;
@@ -384,8 +388,7 @@ function finalH(p: QuotePDFProps, conds: Cond[], hasAdvisor: boolean, brandCount
     : 0;
   const advH = hasAdvisor ? 10.5 * 2 + lh(7.5, 1) + 13 + lh(8.25, 3) + 5 : 0;
   const info = banks.length || hasAdvisor ? 12 + Math.max(bankH, advH) : 0;
-  const brandRows = Math.ceil(brandCount / 8);
-  const brands = brandRows ? 12 + 9 * 2 + brandRows * 28.5 + 0.75 : 0;
+  const brands = brandCount ? 12 + 9 * 2 + BRAND_MAX_H + 0.75 : 0; // always one row
   return sum + info + brands + 12;
 }
 
@@ -494,6 +497,10 @@ export function QuotePDFDocument(props: QuotePDFProps) {
   const sym = currency === "USD" ? "US$" : "S/";
   const currencyLabel = currency === "USD" ? "Dólares Americanos" : "Nuevos Soles";
   const visibleBrands = (brandLogos ?? []).filter(b => b.logoBase64);
+  const brandRow = brandRowLayout(
+    visibleBrands.map(b => dataUrlRatio(b.logoBase64!) ?? BRAND_FALLBACK_RATIO),
+    INNER_W, BRAND_MAX_H, BRAND_MIN_GAP,
+  );
   const issue = formatDate(issueDate);
   const until = validUntil(issueDate, offerValidity);
   const hasAdvisor = Boolean(company.advisor_name || company.advisor_role || company.advisor_phone);
@@ -715,11 +722,16 @@ export function QuotePDFDocument(props: QuotePDFProps) {
 
                 {/* ── BRANDS ──────────────────────────────────────────── */}
                 {visibleBrands.length > 0 ? (
-                  <View style={s.brands} wrap={false}>
-                    {visibleBrands.map(b => (
-                      <View key={b.name} style={s.brandCell}>
-                        <Image src={b.logoBase64!} style={s.brandImg} />
-                      </View>
+                  <View
+                    style={[s.brands, visibleBrands.length === 1 ? { justifyContent: "center" } : {}]}
+                    wrap={false}
+                  >
+                    {visibleBrands.map((b, k) => (
+                      <Image
+                        key={b.name}
+                        src={b.logoBase64!}
+                        style={{ width: brandRow.widths[k], height: brandRow.h, objectFit: "contain" }}
+                      />
                     ))}
                   </View>
                 ) : null}
