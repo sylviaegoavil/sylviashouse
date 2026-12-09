@@ -83,7 +83,7 @@ export default function SelectClientPage() {
           <Building2 className="h-7 w-7" />
         </span>
         <h1 className="m-0 leading-[1.1]" style={{ fontFamily: FONT.serif, fontSize: "clamp(28px, 3.2vw, 40px)" }}>
-          {name ? `Hola ${name}, ¿con quién trabajamos hoy?` : "Hola, ¿con quién trabajamos hoy?"}
+          {name ? `Hola ${name}, ¿Con quién trabajamos hoy?` : "Hola, ¿Con quién trabajamos hoy?"}
         </h1>
         <p className="mt-1.5 text-[15px]" style={{ color: C.mutedStrong }}>
           Puedes cambiarlo cuando quieras desde el menú, sin volver a iniciar sesión.
