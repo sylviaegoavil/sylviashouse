@@ -2,16 +2,20 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Upload, Users, LayoutGrid, BarChart2, Package, Home, AlertTriangle, ArrowLeftRight,
   DollarSign, FileSpreadsheet, ClipboardList, History, FilePlus2, BookOpen, Tag, BadgeCheck,
   Store, Menu, X, LogOut, User, Building2, UserCog, RefreshCcw, ChevronsUpDown, Receipt, UserCheck,
-  CalendarClock, BellRing,
+  CalendarClock, BellRing, Loader2,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { SiteFooter } from "./SiteFooter";
 import { C, FONT } from "@/lib/design-tokens";
+import {
+  sectionForClient, sectionHome, isClientScopedIlmPath, isGrundfosPath, toGrundfosPath, toIlmPath,
+  type ClientSection,
+} from "@/lib/client-sections";
 
 type Role = "readonly" | "client_admin" | "super_admin";
 const ROLE_RANK: Record<Role, number> = { readonly: 0, client_admin: 1, super_admin: 2 };
@@ -37,11 +41,14 @@ interface NavItem {
 interface NavSection {
   title: string;
   items: NavItem[];
+  /** Per-client screens: under GRUNDFOS they point to /grundfos/... */
+  clientScoped?: boolean;
 }
 
 const SECTIONS: NavSection[] = [
   {
     title: "Operación",
+    clientScoped: true,
     items: [
       { href: "/", label: "Inicio", icon: Home },
       { href: "/dashboard", label: "Dashboard", icon: BarChart2 },
@@ -53,6 +60,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Reportes",
+    clientScoped: true,
     items: [
       { href: "/reports", label: "Reportes Excel", icon: FileSpreadsheet },
       { href: "/reports/errors", label: "Errores", icon: AlertTriangle, adminOnly: true },
@@ -80,6 +88,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Admin",
+    clientScoped: true,
     items: [
       { href: "/billing", label: "Facturación", icon: Receipt, minRole: "client_admin" },
       { href: "/settings/prices", label: "Precios por mes", icon: DollarSign, minRole: "client_admin" },
@@ -98,7 +107,13 @@ const SECTIONS: NavSection[] = [
   },
 ];
 
-const ALL_HREFS = SECTIONS.flatMap((s) => s.items.map((i) => i.href));
+/** Menu for the active client's section (ILM keeps the original routes). */
+function sectionsFor(section: ClientSection): NavSection[] {
+  if (section === "ilm") return SECTIONS;
+  return SECTIONS.map((s) =>
+    s.clientScoped ? { ...s, items: s.items.map((i) => ({ ...i, href: toGrundfosPath(i.href) })) } : s,
+  );
+}
 
 function isVisible(item: NavItem, role: Role): boolean {
   const isAdmin = role !== "readonly";
@@ -108,12 +123,12 @@ function isVisible(item: NavItem, role: Role): boolean {
 }
 
 /** Active = exact match, or the longest nav href that prefixes the path. */
-function isActive(href: string, pathname: string): boolean {
+function isActive(href: string, pathname: string, allHrefs: string[]): boolean {
   if (pathname === href) return true;
-  if (href === "/") return false;
+  if (href === "/" || href === "/grundfos") return false;
   if (!pathname.startsWith(href + "/")) return false;
   // Don't mark "/reports" active on "/reports/errors" when that has its own entry
-  return !ALL_HREFS.some((h) => h !== href && h.startsWith(href + "/") && (pathname === h || pathname.startsWith(h + "/")));
+  return !allHrefs.some((h) => h !== href && h.startsWith(href + "/") && (pathname === h || pathname.startsWith(h + "/")));
 }
 
 function initials(name: string): string {
@@ -138,9 +153,27 @@ export function isPublicPath(pathname: string | null): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
+/**
+ * Keeps each client inside its own section: with GRUNDFOS active, ILM screens
+ * redirect to their /grundfos twin; with ILM active, /grundfos redirects back.
+ * Returns the path to go to, or null when the current path is fine.
+ */
+function sectionRedirect(pathname: string, section: ClientSection): string | null {
+  if (section === "grundfos" && isClientScopedIlmPath(pathname)) return toGrundfosPath(pathname);
+  if (section === "ilm" && isGrundfosPath(pathname)) return toIlmPath(pathname);
+  return null;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { profile, loading } = useAuth();
+  const router = useRouter();
+  const { profile, loading, clients, selectedClientId } = useAuth();
+  const ready = !loading && !!profile && !!selectedClientId;
+  const section = sectionForClient(clients.find((c) => c.id === selectedClientId));
+  const redirectTo = ready && pathname && !isPublicPath(pathname) ? sectionRedirect(pathname, section) : null;
+  useEffect(() => {
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
   // The footer sits at the end of the content column: below the page on short
   // screens, after the content on long ones, never under the sticky sidebar.
   if (isPublicPath(pathname)) {
@@ -156,7 +189,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className={`flex min-h-screen flex-1 flex-col ${withSidebar ? "md:flex-row" : ""}`}>
       <Navbar />
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex-1">{children}</div>
+        <div className="flex-1">
+          {/* Don't mount the other client's screen while redirecting */}
+          {redirectTo ? (
+            <div className="flex min-h-[60vh] items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin" style={{ color: C.muted }} />
+            </div>
+          ) : children}
+        </div>
         <SiteFooter />
       </main>
     </div>
@@ -211,12 +251,17 @@ export function Navbar() {
     );
   }
 
-  const sections = SECTIONS
+  const selectedClient = clients.find((c) => c.id === selectedClientId) ?? null;
+  const section = sectionForClient(selectedClient);
+  const home = sectionHome(section);
+  const menu = sectionsFor(section);
+  const allHrefs = menu.flatMap((s) => s.items.map((i) => i.href));
+  const sections = menu
     .map((s) => ({ ...s, items: s.items.filter((i) => isVisible(i, role)) }))
     .filter((s) => s.items.length > 0);
 
-  const selectedClient = clients.find((c) => c.id === selectedClientId) ?? null;
-  const canSwitchClient = role === "super_admin" && clients.length > 1;
+  // Anyone with more than one client can switch (GRUNDFOS is selectable again).
+  const canSwitchClient = clients.length > 1;
 
   const closeMobile = () => { setMobileOpen(false); setUserOpen(false); };
 
@@ -224,7 +269,7 @@ export function Navbar() {
     <>
       {/* Brand */}
       <Link
-        href="/"
+        href={home}
         onClick={closeMobile}
         className="flex items-center gap-3 px-5 pt-[22px] pb-[18px] hover:no-underline"
       >
@@ -288,9 +333,9 @@ export function Navbar() {
               {sec.title}
             </div>
             {sec.items.map((item) => {
-              const active = isActive(item.href, pathname);
+              const active = isActive(item.href, pathname, allHrefs);
               const Icon = item.icon;
-              const showBadge = item.badge === "requests" && pendingCount > 0;
+              const showBadge = item.badge === "requests" && section === "ilm" && pendingCount > 0;
               return (
                 <Link
                   key={item.href}
@@ -386,7 +431,7 @@ export function Navbar() {
         className="sticky top-0 z-50 flex h-14 items-center justify-between px-4 md:hidden print:hidden"
         style={{ background: C.dark, fontFamily: FONT.sans }}
       >
-        <Link href="/" className="flex items-center gap-2.5 hover:no-underline">
+        <Link href={home} className="flex items-center gap-2.5 hover:no-underline">
           <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ background: "#FBEFE6" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" className="h-8 w-8 object-contain mix-blend-multiply" />

@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  SECTION_COOKIE, isClientScopedIlmPath, isGrundfosPath, toGrundfosPath, toIlmPath,
+} from "./lib/client-sections";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -44,6 +47,21 @@ export async function middleware(request: NextRequest) {
     const loginUrl = new URL("/login", request.url);
     if (pathname !== "/") loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Keep each client inside its own section (GRUNDFOS → /grundfos/...).
+  // No cookie (or "ilm") = ILM, so ILM keeps working exactly as before.
+  const section = request.cookies.get(SECTION_COOKIE)?.value;
+  const target =
+    section === "grundfos" && isClientScopedIlmPath(pathname) ? toGrundfosPath(pathname)
+    : section !== "grundfos" && isGrundfosPath(pathname) ? toIlmPath(pathname)
+    : null;
+  if (target) {
+    const url = request.nextUrl.clone();
+    url.pathname = target;
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
   }
 
   return response;

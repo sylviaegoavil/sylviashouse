@@ -2,114 +2,144 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Loader2 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Building2, Loader2, ArrowRight } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { C, FONT } from "@/lib/design-tokens";
+import { sectionForClient, sectionHome } from "@/lib/client-sections";
 
 interface ClientStats {
   groups: number;
   workers: number;
 }
 
+/** The client saved in the cookie (the user's last choice), if any. */
+function lastChosenClientId(): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(/(?:^|;\s*)sh_client_id=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 export default function SelectClientPage() {
   const router = useRouter();
-  const { profile, clients, selectedClientId, selectClient, loading } = useAuth();
-  const [stats, setStats] = useState<Record<string, ClientStats>>({});
+  const { profile, clients, selectClient, loading } = useAuth();
+  const [stats, setStats] = useState<Record<string, ClientStats> | null>(null);
   const [selecting, setSelecting] = useState<string | null>(null);
+  const [lastId, setLastId] = useState<string | null>(null);
 
-  // Redirect non-super_admin immediately
+  const activeClients = clients.filter((c) => c.is_active);
+
   useEffect(() => {
     if (loading) return;
-    if (!profile || profile.role !== "super_admin") {
-      router.replace("/dashboard");
+    if (!profile) return;
+    setLastId(lastChosenClientId());
+    // Only one client → nothing to choose: select it and go to its section.
+    if (activeClients.length <= 1) {
+      const only = activeClients[0];
+      if (only) selectClient(only.id).then(() => router.replace(sectionHome(sectionForClient(only))));
+      else router.replace("/");
       return;
     }
-    // Auto-select if only one active client
-    const active = clients.filter((c) => c.is_active);
-    if (active.length === 1) {
-      selectClient(active[0].id).then(() => router.replace("/dashboard"));
-      return;
+    if (profile.role === "super_admin") {
+      fetch("/api/admin/clients/stats")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => setStats(d))
+        .catch(() => {});
     }
-    // Load stats
-    fetch("/api/admin/clients/stats")
-      .then((r) => r.json())
-      .then((d) => setStats(d))
-      .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, profile, clients]);
 
   async function handleSelect(clientId: string) {
+    const client = activeClients.find((c) => c.id === clientId);
     setSelecting(clientId);
     await selectClient(clientId);
-    router.push("/dashboard");
+    router.push(sectionHome(sectionForClient(client)));
   }
 
-  if (loading || !profile) {
+  if (loading || !profile || activeClients.length <= 1) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" style={{ color: C.muted }} />
       </div>
     );
   }
 
-  const activeClients = clients.filter((c) => c.is_active);
-
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16">
-      <div className="text-center mb-10">
-        <Building2 className="h-10 w-10 text-amber-700 mx-auto mb-3" />
-        <h1 className="text-3xl font-bold tracking-tight">¿Qué cliente deseas gestionar?</h1>
-        <p className="mt-1.5 text-[15px] text-[#6E5A50]">Selecciona un cliente para continuar</p>
+    <div className="mx-auto max-w-3xl px-4 py-16" style={{ fontFamily: FONT.sans, color: C.ink }}>
+      <div className="mb-10 text-center">
+        <span
+          className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
+          style={{ background: C.selectedHead, color: C.accent }}
+        >
+          <Building2 className="h-7 w-7" />
+        </span>
+        <h1 className="m-0 leading-[1.1]" style={{ fontFamily: FONT.serif, fontSize: "clamp(28px, 3.2vw, 40px)" }}>
+          ¿Con qué cliente vas a trabajar?
+        </h1>
+        <p className="mt-1.5 text-[15px]" style={{ color: C.mutedStrong }}>
+          Puedes cambiarlo cuando quieras desde el menú, sin volver a iniciar sesión.
+        </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {activeClients.map((client) => {
-          const s = stats[client.id];
-          const isSelected = client.id === selectedClientId;
+          const s = stats?.[client.id];
+          const isLast = client.id === lastId;
           const isLoading = selecting === client.id;
+          const isGrundfos = sectionForClient(client) === "grundfos";
 
           return (
             <button
               key={client.id}
               onClick={() => handleSelect(client.id)}
               disabled={selecting !== null}
-              className="text-left w-full"
+              className={`group w-full rounded-2xl p-6 text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                selecting !== null && !isLoading ? "opacity-50" : ""
+              }`}
+              style={{
+                background: C.cardBg,
+                border: `1.5px solid ${isLast ? C.accent : C.cardBorder}`,
+                boxShadow: isLast ? `0 0 0 3px ${C.selectedHead}` : undefined,
+              }}
             >
-              <Card className={`cursor-pointer transition-all hover:shadow-md hover:border-amber-400 ${
-                isSelected ? "border-amber-500 ring-2 ring-amber-200" : ""
-              } ${selecting !== null && !isLoading ? "opacity-50" : ""}`}>
-                <CardContent className="pt-6 pb-6 px-6">
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div>
-                      <p className="text-lg font-bold leading-tight">{client.name}</p>
-                      {client.ruc && (
-                        <p className="text-xs text-muted-foreground mt-0.5">RUC: {client.ruc}</p>
-                      )}
-                    </div>
-                    {isLoading ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-amber-700 shrink-0 mt-0.5" />
-                    ) : isSelected ? (
-                      <span className="text-xs bg-amber-100 text-amber-700 font-medium px-2 py-0.5 rounded-full shrink-0">
-                        Activo
-                      </span>
-                    ) : null}
-                  </div>
-                  {s ? (
-                    <div className="flex gap-4 text-sm text-muted-foreground">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-lg font-bold leading-tight">{client.name}</p>
+                  {client.ruc && (
+                    <p className="mt-0.5 text-xs" style={{ color: C.muted, fontFamily: FONT.mono }}>RUC {client.ruc}</p>
+                  )}
+                </div>
+                {isLoading ? (
+                  <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin" style={{ color: C.accent }} />
+                ) : isLast ? (
+                  <span
+                    className="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
+                    style={{ background: C.selectedHead, color: C.orderFg }}
+                  >
+                    Última elección
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex items-end justify-between gap-3">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" style={{ color: C.muted }}>
+                  {isGrundfos ? (
+                    <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: C.warnBg, color: C.warn }}>
+                      Sección en construcción
+                    </span>
+                  ) : s ? (
+                    <>
                       <span>
-                        <span className="font-semibold text-foreground">{s.groups}</span>{" "}
+                        <span className="font-semibold" style={{ color: C.ink }}>{s.groups}</span>{" "}
                         {s.groups === 1 ? "grupo" : "grupos"}
                       </span>
                       <span>
-                        <span className="font-semibold text-foreground">{s.workers}</span>{" "}
+                        <span className="font-semibold" style={{ color: C.ink }}>{s.workers}</span>{" "}
                         {s.workers === 1 ? "trabajador activo" : "trabajadores activos"}
                       </span>
-                    </div>
-                  ) : (
-                    <div className="h-4 w-32 bg-muted rounded animate-pulse" />
-                  )}
-                </CardContent>
-              </Card>
+                    </>
+                  ) : null}
+                </div>
+                <ArrowRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: C.accent }} />
+              </div>
             </button>
           );
         })}
