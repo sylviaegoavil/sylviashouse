@@ -11,7 +11,7 @@ import { createServerSupabaseClient, createServerSupabaseClientSSR } from "@/lib
 import { generateExcelAPT, generateExcelProduccion, generateExcelPatio, ExcelInput, WorkerOrder, ManualProductEntry, SpecialOrderSummary } from "@/lib/excel";
 import { DEFAULT_PRICES } from "@/lib/prices";
 import { specialRowLabel } from "@/lib/special-label";
-import { buildOrderTooltipText, needsExcelNote } from "@/lib/order-tooltip";
+import { buildAdicionalTooltipText, buildOrderTooltipText, needsExcelNote } from "@/lib/order-tooltip";
 
 const MONTH_NAMES: Record<number, string> = {
   1: "ENERO", 2: "FEBRERO", 3: "MARZO", 4: "ABRIL",
@@ -253,6 +253,28 @@ export async function POST(request: NextRequest) {
       if (cellOrders.some((o) => o.special_price != null)) specialCells.push(key);
     }
 
+    // Excel notes for the ADICIONALES row — same text and rule as the grid tooltip of
+    // that row (lib/order-tooltip). Built from the same is_additional orders that feed
+    // the row's numbers; read-only, never changes counts or totals.
+    const adicByGroupDay = new Map<string, Map<string, typeof allOrders>>();
+    for (const o of allOrders || []) {
+      if (!o.is_additional) continue;
+      const group = relevantGroups.find((g) => g.id === o.group_id);
+      if (!group) continue;
+      let byDay = adicByGroupDay.get(group.name);
+      if (!byDay) adicByGroupDay.set(group.name, (byDay = new Map()));
+      const list = byDay.get(o.order_date);
+      if (list) list.push(o);
+      else byDay.set(o.order_date, [o]);
+    }
+    const adicionalNotes: Record<string, Record<string, string>> = {};
+    for (const [groupName, byDay] of adicByGroupDay) {
+      for (const [date, dayAdic] of byDay) {
+        const text = buildAdicionalTooltipText(dayAdic);
+        if (text) (adicionalNotes[groupName] ??= {})[date] = text;
+      }
+    }
+
     // Client shown in the Excel header (name · RUC). Only when every group of this
     // export belongs to the same client; otherwise the header falls back to the brand.
     let client: ExcelInput["client"] = null;
@@ -280,6 +302,7 @@ export async function POST(request: NextRequest) {
       prices,
       cellNotes,
       specialCells,
+      adicionalNotes,
       client,
     };
 

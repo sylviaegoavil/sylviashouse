@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { Search, Trash2, X } from "lucide-react";
 import type { Worker, Order, Group } from "@/lib/types";
 import { C, FONT } from "@/lib/design-tokens";
-import { buildOrderTooltipText, isSpecialOrder } from "@/lib/order-tooltip";
+import { buildAdicionalTooltipText, buildOrderTooltipText, isSpecialOrder } from "@/lib/order-tooltip";
 
 export interface ManualProductRow {
   productName: string;
@@ -551,29 +551,8 @@ export function AttendanceGrid({
                   const count = adicPerDay[i] || 0;
                   const waCount = adicWaPerDay[i] || 0;
                   const dayAdic = adicManualByDay.get(d) ?? [];
-                  // is_additional rows saved from the TXT (source='whatsapp') vs. added by hand ('manual')
-                  const txtOrders = dayAdic.filter((o) => o.source === "whatsapp");
-                  const manualOrders = dayAdic.filter((o) => o.source !== "whatsapp");
-                  const needsTooltip = count > 0 && (
-                    (waCount > 0 || txtOrders.length > 0) && manualOrders.length > 0 ||
-                    dayAdic.some((o) => o.notes)
-                  );
-                  const tooltipLines: string[] = [`${count} adicional${count !== 1 ? "es" : ""}`];
-                  if (waCount > 0) tooltipLines.push(`- WhatsApp: ${waCount}`);
-                  if (txtOrders.length > 0) {
-                    const notes = txtOrders.flatMap((o) => (o.notes ? [o.notes] : []));
-                    tooltipLines.push(notes.length > 0
-                      ? `- TXT: ${txtOrders.length} — ${notes.join("; ")}`
-                      : `- TXT: ${txtOrders.length}`
-                    );
-                  }
-                  if (manualOrders.length > 0) {
-                    const notes = manualOrders.flatMap((o) => (o.notes ? [o.notes] : []));
-                    tooltipLines.push(notes.length > 0
-                      ? `- Manual: ${manualOrders.length} — ${notes.join("; ")}`
-                      : `- Manual: ${manualOrders.length}`
-                    );
-                  }
+                  // Same text as the Excel note of the ADICIONALES row (lib/order-tooltip).
+                  const tooltip = buildAdicionalTooltipText(dayAdic, waCount);
                   return (
                     <td
                       key={d}
@@ -581,8 +560,8 @@ export function AttendanceGrid({
                       style={{ ...bodyCellBorder, background: colBg(d, i), color: C.plum, fontVariantNumeric: "tabular-nums" }}
                     >
                       {count > 0 ? (
-                        needsTooltip ? (
-                          <CellTooltip content={tooltipLines.join("\n")}>{count}</CellTooltip>
+                        tooltip ? (
+                          <CellTooltip content={tooltip}>{count}</CellTooltip>
                         ) : count
                       ) : ""}
                     </td>
