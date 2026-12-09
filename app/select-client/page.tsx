@@ -12,10 +12,10 @@ interface ClientStats {
   workers: number;
 }
 
-/** "Sylvia Egoavil" → "Sylvia"; no name → by role ("admin") or generic. */
+/** Full name exactly as in the profile (no truncation); no name → by role ("admin") or generic. */
 function greetingName(fullName: string | null | undefined, role: string): string | null {
-  const first = (fullName ?? "").trim().split(/s+/)[0];
-  if (first) return first;
+  const name = (fullName ?? "").trim().replace(/\s+/g, " ");
+  if (name) return name;
   return role === "super_admin" || role === "client_admin" ? "admin" : null;
 }
 
