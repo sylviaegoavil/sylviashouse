@@ -5,7 +5,8 @@
 --
 -- Acceso: cualquier usuario autenticado LEE (solo lectura ve Dashboard,
 -- Grilla y Personal); solo administradores activos (super_admin /
--- client_admin, vía public.is_staff_admin()) escriben.
+-- client_admin, vía public.is_staff_admin()) escriben. Los identificadores
+-- de WhatsApp (teléfonos) son solo para administradores, también en lectura.
 -- ============================================================================
 
 -- 0) Función de admin (la misma de supabase-documentos.sql; se re-crea igual
@@ -127,6 +128,8 @@ CREATE TRIGGER grundfos_config_updated_at
 -- 6) RLS: cualquier usuario autenticado puede LEER (Dashboard, Grilla y
 --    Personal para "Solo lectura", igual que en ILM); solo los
 --    administradores (is_staff_admin) pueden escribir.
+--    Excepción: grundfos_identificadores (teléfonos/handles de WhatsApp) es
+--    solo para administradores también en lectura.
 --    Reemplaza las políticas anteriores "Admins manage ..." (FOR ALL).
 
 ALTER TABLE public.grundfos_personas ENABLE ROW LEVEL SECURITY;
@@ -154,8 +157,10 @@ DROP POLICY IF EXISTS "Authenticated read grundfos_identificadores" ON public.gr
 DROP POLICY IF EXISTS "Admins insert grundfos_identificadores" ON public.grundfos_identificadores;
 DROP POLICY IF EXISTS "Admins update grundfos_identificadores" ON public.grundfos_identificadores;
 DROP POLICY IF EXISTS "Admins delete grundfos_identificadores" ON public.grundfos_identificadores;
-CREATE POLICY "Authenticated read grundfos_identificadores" ON public.grundfos_identificadores
-  FOR SELECT TO authenticated USING (true);
+-- Teléfonos / handles de WhatsApp: privados, SOLO administradores (también en lectura).
+DROP POLICY IF EXISTS "Admins read grundfos_identificadores" ON public.grundfos_identificadores;
+CREATE POLICY "Admins read grundfos_identificadores" ON public.grundfos_identificadores
+  FOR SELECT TO authenticated USING (public.is_staff_admin());
 CREATE POLICY "Admins insert grundfos_identificadores" ON public.grundfos_identificadores
   FOR INSERT TO authenticated WITH CHECK (public.is_staff_admin());
 CREATE POLICY "Admins update grundfos_identificadores" ON public.grundfos_identificadores
