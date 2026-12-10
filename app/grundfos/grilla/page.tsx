@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Plus, Search, Settings2, Upload, Users, X } from "lucide-react";
+import { Download, Loader2, Plus, Search, Settings2, Upload, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { C } from "@/lib/design-tokens";
 import {
@@ -70,6 +70,7 @@ function Grilla() {
         actions={
           <>
             <PeriodSelect value={periodo} onChange={setPeriodo} />
+            <a href={`/api/grundfos/excel?periodo=${periodo}`} download className={btnGhost}><Download className="h-4 w-4" /> Descargar Excel</a>
             <Link href={`/grundfos/cargar-txt?periodo=${periodo}`} className={btnGhost}><Upload className="h-4 w-4" /> Cargar TXT</Link>
             <Link href="/grundfos/padron" className={btnGhost}><Users className="h-4 w-4" /> Padrón</Link>
           </>

@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LayoutGrid, Loader2 } from "lucide-react";
+import { Download, LayoutGrid, Loader2 } from "lucide-react";
 import { C } from "@/lib/design-tokens";
 import {
   type GrundfosConfig, type Persona, type Producto, type Racion,
@@ -69,6 +69,7 @@ function Productos() {
         actions={
           <>
             <PeriodSelect value={periodo} onChange={(p) => router.replace(`/grundfos/productos?periodo=${p}`)} />
+            <a href={`/api/grundfos/excel?periodo=${periodo}`} download className={btnGhost}><Download className="h-4 w-4" /> Descargar Excel</a>
             <Link href={`/grundfos/grilla?periodo=${periodo}`} className={btnGhost}><LayoutGrid className="h-4 w-4" /> Grilla</Link>
           </>
         }

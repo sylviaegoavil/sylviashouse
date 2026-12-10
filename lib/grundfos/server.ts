@@ -1,8 +1,8 @@
 import { getAuthContext, canEdit, type AuthContext } from "@/lib/auth";
 import { createServerSupabaseClientSSR } from "@/lib/supabase-server";
 import {
-  type Grupo, type IdTipo, type Identificador, type Persona, type GrundfosConfig,
-  DEFAULT_CONFIG, normalizeIdentifier,
+  type Grupo, type IdTipo, type Identificador, type Persona, type GrundfosConfig, type Producto, type Racion,
+  DEFAULT_CONFIG, normalizeIdentifier, periodRange,
 } from "./core";
 
 type Supa = Awaited<ReturnType<typeof createServerSupabaseClientSSR>>;
@@ -123,4 +123,48 @@ export function cleanProducto(body: Record<string, unknown>) {
   if (!Number.isFinite(cantidad) || cantidad < 0) return { ok: false as const, error: "Cantidad inválida." };
   if (!Number.isFinite(costo) || costo < 0) return { ok: false as const, error: "Costo inválido." };
   return { ok: true as const, value: { nombre, cantidad, costo_unitario: costo } };
+}
+
+export interface GrillaData {
+  periodo: string;
+  range: { start: string; end: string };
+  config: GrundfosConfig;
+  personas: Persona[];
+  raciones: Racion[];
+  productos: Producto[];
+}
+
+/** Everything the grilla shows for a period (also the source of the Excel export). */
+export async function loadGrillaData(
+  supabase: Supa,
+  periodo: string,
+): Promise<{ data: GrillaData } | { error: { message: string; code?: string } }> {
+  const { start, end } = periodRange(periodo);
+  const [personas, raciones, productos] = await Promise.all([
+    supabase.from("grundfos_personas").select(PERSONA_SELECT).order("nombre").limit(5000),
+    supabase
+      .from("grundfos_raciones")
+      .select("id, persona_id, fecha, cantidad, origen, nota")
+      .gte("fecha", start)
+      .lte("fecha", end)
+      .limit(20000),
+    supabase
+      .from("grundfos_productos")
+      .select("id, periodo, nombre, cantidad, costo_unitario")
+      .eq("periodo", periodo)
+      .order("created_at"),
+  ]);
+  const err = personas.error ?? raciones.error ?? productos.error;
+  if (err) return { error: err };
+  return {
+    data: {
+      periodo,
+      range: { start, end },
+      config: await loadConfig(supabase),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      personas: (personas.data ?? []).map((r: any) => toPersona(r)),
+      raciones: (raciones.data ?? []).map((r) => ({ ...r, cantidad: Number(r.cantidad) })) as Racion[],
+      productos: (productos.data ?? []).map((p) => ({ ...p, cantidad: Number(p.cantidad), costo_unitario: Number(p.costo_unitario) })) as Producto[],
+    },
+  };
 }
