@@ -231,6 +231,8 @@ function GrillaBody({
                 const groupAll = all(g.value);
                 const gTotal = totalFor(groupAll);
                 const isLider = g.value === "lider";
+                // "Valor a descontar" applies only to PERSONAL GPE.
+                const conDescuento = g.value === "gpe";
                 return (
                   <React.Fragment key={g.value}>
                     <tr>
@@ -258,7 +260,7 @@ function GrillaBody({
                           ))}
                           <td className="px-2 text-right text-[13px] font-bold group-hover/row:!bg-[#FDF7F1]" style={{ ...totB, color: t ? undefined : C.faint }}>{t}</td>
                           <td className="px-2 text-right group-hover/row:!bg-[#FDF7F1]" style={{ ...cellB, fontVariantNumeric: "tabular-nums", color: t ? C.mutedStrong : C.faint }}>
-                            {isLider ? "—" : money(descuento(t))}
+                            {conDescuento ? money(descuento(t)) : "—"}
                           </td>
                         </tr>
                       );
@@ -275,7 +277,7 @@ function GrillaBody({
                         return <td key={d} className="text-center text-[11px] font-bold" style={{ ...cellB, background: C.headBg, color: C.mutedStrong }}>{n || ""}</td>;
                       })}
                       <td className="px-2 text-right font-bold" style={{ ...totB, background: C.headBg }}>{gTotal}</td>
-                      <td className="px-2 text-right font-semibold" style={{ ...cellB, background: C.headBg, fontVariantNumeric: "tabular-nums" }}>{isLider ? "—" : money(descuento(gTotal))}</td>
+                      <td className="px-2 text-right font-semibold" style={{ ...cellB, background: C.headBg, fontVariantNumeric: "tabular-nums" }}>{conDescuento ? money(descuento(gTotal)) : "—"}</td>
                     </tr>
                   </React.Fragment>
                 );
@@ -287,7 +289,7 @@ function GrillaBody({
                   return <td key={d} className="sticky bottom-0 z-20 text-center text-[11px] font-bold" style={{ background: C.dark, color: C.cream }}>{n || ""}</td>;
                 })}
                 <td className="sticky bottom-0 z-20 px-2 text-right font-bold" style={{ background: C.dark, color: C.cream }}>{cobrables}</td>
-                <td className="sticky bottom-0 z-20 rounded-br-[19px] px-2 text-right font-bold" style={{ background: C.dark, color: C.cream, fontVariantNumeric: "tabular-nums" }}>{money(descuento(cobrables))}</td>
+                <td className="sticky bottom-0 z-20 rounded-br-[19px] px-2 text-right font-bold" style={{ background: C.dark, color: C.cream, fontVariantNumeric: "tabular-nums" }}>{money(descuento(almGpe))}</td>
               </tr>
             </tbody>
           </table>
@@ -428,7 +430,7 @@ function Resumen({
           <span className="text-[22px]" style={{ ...serif, fontVariantNumeric: "tabular-nums" }}>{money(liq.total)}</span>
         </div>
         <p className="mt-2 text-[12px]" style={{ color: C.muted }}>
-          Precio sin IGV. Líderes: {lideres} {lideres === 1 ? "almuerzo" : "almuerzos"} (van en 0). “Valor a descontar” ({money(config.valor_descuento)} por ración, incl. IGV) es informativo.
+          Precio sin IGV. Líderes: {lideres} {lideres === 1 ? "almuerzo" : "almuerzos"} (van en 0). “Valor a descontar” ({money(config.valor_descuento)} por ración, incl. IGV) es informativo y solo aplica al personal GPE.
         </p>
       </div>
       </div>

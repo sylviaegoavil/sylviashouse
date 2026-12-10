@@ -9,7 +9,8 @@
  *   V. unit. c/IGV · A descontar;
  *   PERSONAL GPE / PERSONAL EXTERNO / LÍDERES bands, zebra rows ("2" = double
  *   order), a dark total row per section (per-day column totals + subtotal)
- *   and the general total. Líderes: "—" (they go at 0).
+ *   and the general total. V. unit. / A descontar only for PERSONAL GPE;
+ *   Externo and Líderes show "—".
  * Sheet "Resumen": Almuerzos, manual products (fruit basket…), Subtotal,
  *   I.G.V., Total a facturar.
  *
@@ -188,7 +189,7 @@ export async function generateGrundfosExcel(input: GrundfosExcelInput): Promise<
   const sectionTotalRow: Partial<Record<Grupo, number>> = {};
 
   for (const s of SECTIONS) {
-    const priced = s.grupo !== "lider";
+    const priced = s.grupo === "gpe"; // V. unit. / A descontar: only PERSONAL GPE
     const people = rowsOf(s.grupo);
 
     // Band
@@ -203,7 +204,7 @@ export async function generateGrundfosExcel(input: GrundfosExcelInput): Promise<
       const row = ws.getRow(r);
       row.height = 15.75;
       put(row.getCell(C_N), i + 1, { size: 9, color: K.muted, bg: z });
-      put(row.getCell(C_DNI), (priced ? p.dni : p.cargo) ?? "", { size: 10, color: K.muted, bg: z, align: "left", indent: 1, fmt: "@" });
+      put(row.getCell(C_DNI), (s.grupo === "lider" ? p.cargo : p.dni) ?? "", { size: 10, color: K.muted, bg: z, align: "left", indent: 1, fmt: "@" });
       put(row.getCell(C_NOM), p.nombre.toUpperCase(), { size: 10, bg: z, align: "left", indent: 1 });
       const map = byPersona.get(p.id);
       days.forEach((d, j) => {
@@ -279,7 +280,7 @@ export async function generateGrundfosExcel(input: GrundfosExcelInput): Promise<
   ws.mergeCells(r, C_D0 + 1, r, C_D0 + 6);
   put(ws.getCell(r, C_D0 + 1), "Pedido doble (2 raciones)", { size: 9, color: K.muted, align: "left", indent: 1 });
   ws.mergeCells(r, C_D0 + 7, r, LAST);
-  put(ws.getCell(r, C_D0 + 7), `V. unit. c/IGV = S/ ${unit.toFixed(2)} por ración · A descontar = Subtotal × valor unitario · Líderes sin cobro`,
+  put(ws.getCell(r, C_D0 + 7), `V. unit. c/IGV = S/ ${unit.toFixed(2)} por ración · A descontar = Subtotal × valor unitario (solo personal GPE) · Líderes sin cobro`,
     { size: 9, color: K.muted, align: "left", indent: 1 });
   r++;
   ws.mergeCells(r, C_D0, r, LAST);
