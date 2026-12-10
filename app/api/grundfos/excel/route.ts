@@ -24,7 +24,6 @@ export async function GET(request: NextRequest) {
   const buffer = await generateGrundfosExcel({
     ...res.data,
     client: clientRow ? { name: clientRow.name, ruc: clientRow.ruc ?? null } : null,
-    issuedOn: new Date().toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric" }),
   });
   const name = grundfosExcelFileName(periodo);
   return new Response(new Uint8Array(buffer), {
