@@ -63,6 +63,7 @@ export const GRUNDFOS_SCREENS: Record<string, string> = {
   "/upload": "/grundfos/cargar-txt",
   "/workers": "/grundfos/padron",
   "/products": "/grundfos/productos",
+  "/dashboard": "/grundfos/dashboard",
 };
 
 /** "/groups" → "/grundfos/grilla", "/dashboard" → "/grundfos/dashboard", "/" → "/grundfos". */
