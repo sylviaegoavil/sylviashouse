@@ -5,7 +5,7 @@
  */
 import {
   type GrundfosConfig, type Grupo, type Persona, type Producto, type Racion,
-  GRUPOS, almuerzosCobrables, isBusinessDay, liquidacion, periodDates, round2,
+  GRUPOS, almuerzosCobrables, isBusinessDay, liquidacion, periodDates, periodoOf, round2,
 } from "./core";
 
 export interface DashboardInput {
@@ -97,3 +97,38 @@ export function dashboardStats({ periodo, config, personas, raciones, productos 
 }
 
 export type DashboardStats = ReturnType<typeof dashboardStats>;
+
+export interface FacturaPeriodo {
+  periodo: string;
+  almuerzos: number;
+  porGrupo: Record<Grupo, number>;
+  productos: number;
+  liq: ReturnType<typeof liquidacion>;
+}
+
+/**
+ * Settlement of several periods at once (Facturación's history), with the
+ * same helpers as the grilla: rations are assigned to the period of their
+ * date, products to their own periodo.
+ */
+export function facturacionPorPeriodo(
+  periodos: string[],
+  personas: Pick<Persona, "id" | "grupo">[],
+  raciones: Pick<Racion, "persona_id" | "fecha" | "cantidad">[],
+  productos: Pick<Producto, "periodo" | "cantidad" | "costo_unitario">[],
+  config: GrundfosConfig,
+): FacturaPeriodo[] {
+  const grupoOf = new Map(personas.map((p) => [p.id, p.grupo]));
+  return periodos.map((periodo) => {
+    const rs = raciones.filter((r) => periodoOf(r.fecha) === periodo);
+    const ps = productos.filter((p) => p.periodo === periodo);
+    const porGrupo: Record<Grupo, number> = { gpe: 0, externo: 0, lider: 0 };
+    for (const r of rs) {
+      const g = grupoOf.get(r.persona_id);
+      if (g) porGrupo[g] += Number(r.cantidad);
+    }
+    const almuerzos = almuerzosCobrables(personas, rs);
+    const liq = liquidacion(almuerzos, ps, config);
+    return { periodo, almuerzos, porGrupo, productos: ps.length, liq };
+  });
+}

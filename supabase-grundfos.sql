@@ -149,3 +149,8 @@ CREATE POLICY "Admins manage grundfos_productos" ON public.grundfos_productos
 DROP POLICY IF EXISTS "Admins manage grundfos_config" ON public.grundfos_config;
 CREATE POLICY "Admins manage grundfos_config" ON public.grundfos_config
   FOR ALL TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+
+-- 7) Pedidos manuales: un adicional suelto (concepto libre) puede llevar
+--    el día y una nota. Ambas opcionales; los productos de siempre no las usan.
+ALTER TABLE public.grundfos_productos ADD COLUMN IF NOT EXISTS fecha date;
+ALTER TABLE public.grundfos_productos ADD COLUMN IF NOT EXISTS nota  text;

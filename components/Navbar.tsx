@@ -36,6 +36,8 @@ interface NavItem {
   adminOnly?: boolean;     // shown to client_admin / super_admin only
   onlyReadonly?: boolean;  // shown to readonly only
   badge?: "requests";
+  /** Only shown while ILM is the active client (GRUNDFOS has no such screen). */
+  ilmOnly?: boolean;
 }
 
 interface NavSection {
@@ -52,7 +54,7 @@ const SECTIONS: NavSection[] = [
     title: "Operación",
     clientScoped: true,
     items: [
-      { href: "/", label: "Inicio", icon: Home },
+      { href: "/", label: "Inicio", icon: Home, ilmOnly: true },
       { href: "/dashboard", label: "Dashboard", icon: BarChart2 },
       { href: "/workers", label: "Trabajadores", icon: Users, minRole: "client_admin" },
       { href: "/groups", label: "Grilla de pedidos", icon: LayoutGrid },
@@ -64,9 +66,9 @@ const SECTIONS: NavSection[] = [
     title: "Reportes",
     clientScoped: true,
     items: [
-      { href: "/reports", label: "Reportes Excel", icon: FileSpreadsheet },
-      { href: "/reports/errors", label: "Errores", icon: AlertTriangle, adminOnly: true },
-      { href: "/reports/compare", label: "Comparador", icon: ArrowLeftRight, adminOnly: true },
+      { href: "/reports", label: "Reportes Excel", icon: FileSpreadsheet, ilmOnly: true },
+      { href: "/reports/errors", label: "Errores", icon: AlertTriangle, adminOnly: true, ilmOnly: true },
+      { href: "/reports/compare", label: "Comparador", icon: ArrowLeftRight, adminOnly: true, ilmOnly: true },
     ],
   },
   {
@@ -94,11 +96,11 @@ const SECTIONS: NavSection[] = [
     clientScoped: true,
     items: [
       { href: "/billing", label: "Facturación", icon: Receipt, minRole: "client_admin" },
-      { href: "/settings/prices", label: "Precios por mes", icon: DollarSign, minRole: "client_admin" },
+      { href: "/settings/prices", label: "Precios por mes", icon: DollarSign, minRole: "client_admin", ilmOnly: true },
       { href: "/products", label: "Productos manuales", icon: Package, minRole: "client_admin" },
       { href: "/orders/manual", label: "Pedidos manuales", icon: ClipboardList, minRole: "client_admin" },
-      { href: "/requests", label: "Solicitudes", icon: UserCheck, minRole: "client_admin", badge: "requests" },
-      { href: "/audit", label: "Historial de cambios", icon: History, minRole: "super_admin" },
+      { href: "/requests", label: "Solicitudes", icon: UserCheck, minRole: "client_admin", badge: "requests", ilmOnly: true },
+      { href: "/audit", label: "Historial de cambios", icon: History, minRole: "super_admin", ilmOnly: true },
     ],
   },
   {
@@ -113,9 +115,12 @@ const SECTIONS: NavSection[] = [
 /** Menu for the active client's section (ILM keeps the original routes). */
 function sectionsFor(section: ClientSection): NavSection[] {
   if (section === "ilm") return SECTIONS;
-  return SECTIONS.filter((s) => !s.ilmOnly).map((s) =>
-    s.clientScoped ? { ...s, items: s.items.map((i) => ({ ...i, href: toGrundfosPath(i.href) })) } : s,
-  );
+  return SECTIONS.filter((s) => !s.ilmOnly)
+    .map((s) => ({ ...s, items: s.items.filter((i) => !i.ilmOnly) }))
+    .filter((s) => s.items.length > 0)
+    .map((s) =>
+      s.clientScoped ? { ...s, items: s.items.map((i) => ({ ...i, href: toGrundfosPath(i.href) })) } : s,
+    );
 }
 
 function isVisible(item: NavItem, role: Role): boolean {

@@ -64,11 +64,27 @@ export const GRUNDFOS_SCREENS: Record<string, string> = {
   "/workers": "/grundfos/padron",
   "/products": "/grundfos/productos",
   "/dashboard": "/grundfos/dashboard",
+  "/orders/manual": "/grundfos/pedidos-manuales",
+  "/billing": "/grundfos/facturacion",
 };
 
-/** "/groups" → "/grundfos/grilla", "/dashboard" → "/grundfos/dashboard", "/" → "/grundfos". */
+/** Where GRUNDFOS starts (the selector and "/grundfos" land here). */
+export const GRUNDFOS_HOME = "/grundfos/dashboard";
+
+/**
+ * ILM screens GRUNDFOS doesn't have (hidden from its menu): Inicio, Reportes
+ * Excel / Errores / Comparador, Precios por mes (the price lives in the
+ * grilla's config), Solicitudes and Historial. Going there lands on GRUNDFOS_HOME.
+ */
+export const GRUNDFOS_HIDDEN = ["/", "/reports", "/settings/prices", "/requests", "/audit"];
+
+function isHiddenForGrundfos(ilmPath: string): boolean {
+  return GRUNDFOS_HIDDEN.some((b) => ilmPath === b || (b !== "/" && ilmPath.startsWith(b + "/")));
+}
+
+/** "/groups" → "/grundfos/grilla", "/billing" → "/grundfos/facturacion", "/" → GRUNDFOS_HOME. */
 export function toGrundfosPath(ilmPath: string): string {
-  if (ilmPath === "/") return GRUNDFOS_BASE;
+  if (isHiddenForGrundfos(ilmPath)) return GRUNDFOS_HOME;
   const base = Object.keys(GRUNDFOS_SCREENS).find((b) => ilmPath === b || ilmPath.startsWith(b + "/"));
   if (base) return GRUNDFOS_SCREENS[base];
   return GRUNDFOS_BASE + ilmPath;
@@ -85,7 +101,7 @@ export function toIlmPath(grundfosPath: string): string {
 
 /** Home of a section (where the selector sends you). */
 export function sectionHome(section: ClientSection): string {
-  return section === "grundfos" ? GRUNDFOS_BASE : "/";
+  return section === "grundfos" ? GRUNDFOS_HOME : "/";
 }
 
 /** Title for a client-scoped path: exact match, else the longest matching prefix. */

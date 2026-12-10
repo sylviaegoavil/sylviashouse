@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   const { data, error } = await auth.supabase
     .from("grundfos_productos")
     .insert({ periodo: body.periodo, ...clean.value })
-    .select("id, periodo, nombre, cantidad, costo_unitario")
+    .select("*")
     .single();
   if (error) return dbError(error);
   return Response.json(data, { status: 201 });

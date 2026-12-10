@@ -42,6 +42,9 @@ export interface Producto {
   nombre: string;
   cantidad: number;
   costo_unitario: number;
+  /** Optional day and note of a loose extra ("Pedidos manuales"). */
+  fecha?: string | null;
+  nota?: string | null;
 }
 
 export interface GrundfosConfig {

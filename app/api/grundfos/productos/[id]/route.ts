@@ -11,7 +11,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     .from("grundfos_productos")
     .update(clean.value)
     .eq("id", id)
-    .select("id, periodo, nombre, cantidad, costo_unitario")
+    .select("*")
     .single();
   if (error) return dbError(error);
   return Response.json(data);
