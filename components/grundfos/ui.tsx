@@ -3,7 +3,7 @@
 import React from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { C, FONT } from "@/lib/design-tokens";
-import { periodoLabel, periodoRangeLabel, shiftPeriodo, currentPeriodo } from "@/lib/grundfos/core";
+import { periodoLabel, shiftPeriodo, currentPeriodo } from "@/lib/grundfos/core";
 
 export const serif: React.CSSProperties = { fontFamily: FONT.serif };
 export const mono: React.CSSProperties = { fontFamily: FONT.mono };
@@ -74,7 +74,7 @@ export function Card({ children, className = "", style }: { children: React.Reac
   );
 }
 
-/** Settlement period picker: "Nov 2026 · 16/10 – 15/11". */
+/** Settlement period picker: "Nov 2026". */
 export function PeriodSelect({ value, onChange }: { value: string; onChange: (p: string) => void }) {
   const now = currentPeriodo();
   const options = Array.from({ length: 15 }, (_, i) => shiftPeriodo(now, 1 - i));
@@ -88,7 +88,7 @@ export function PeriodSelect({ value, onChange }: { value: string; onChange: (p:
       aria-label="Periodo de liquidación"
     >
       {options.map((p) => (
-        <option key={p} value={p}>{periodoLabel(p)} · {periodoRangeLabel(p)}</option>
+        <option key={p} value={p}>{periodoLabel(p)}</option>
       ))}
     </select>
   );

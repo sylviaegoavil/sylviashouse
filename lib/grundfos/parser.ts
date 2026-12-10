@@ -12,14 +12,17 @@
  *   header) the order goes to the day of the message itself.
  * - Header dates that are mistyped (not a real day / outside the period / far
  *   from the message) are inferred from the message date.
- * - 1 ration per person and day (2 when a message says "invitado"); extra
- *   messages of the same sender that day do not add rations (see carga.ts).
+ * - 1 ration per person and day (2 when a message says "invitado", typos like
+ *   "INVIDADO" included); extra messages of the same sender that day do not add
+ *   rations (see carga.ts).
  * - An order = a message naming a dish (from Sylvia's menus in the chat or a
  *   list of common dishes) or saying "menú" / "dieta" / "asistencia"…, even if
  *   it starts with a greeting or ends with "gracias".
  * - Ignored: deleted messages, feedback ("muy rico"), "se agotó", media, and
- *   greetings/comments without any dish. "cancelar" / "no considerar" / "no
- *   llegó" also withdraw that sender's order for that day.
+ *   greetings/comments without any dish. Only explicit cancellations
+ *   ("cancelar mi pedido", "anular", "no considerar") withdraw that sender's
+ *   order for that day; "no trajo / no llegó mi almuerzo" is a complaint and
+ *   the order is still charged.
  * - Senders are returned as identifiers (phone / handle); mapping them to
  *   people (and listing unknown ones) happens on the server.
  *
@@ -160,13 +163,36 @@ export function isSylvia(sender: string): boolean {
 
 const DELETED = /(this message was deleted|you deleted this message|se elimino este mensaje|eliminaste este mensaje|mensaje eliminado)/;
 const MEDIA = /^<?\s*(media omitted|multimedia omitido|imagen omitida|image omitted|sticker omitted|sticker omitido|audio omitted|audio omitido|video omitted|video omitido|gif omitted|gif omitido|documento omitido|document omitted)\s*>?$/;
-const CANCEL = /\b(cancel(ar|o|a|en|ado|ada|ame)?|no (me |lo |la )?consider[ea]n?r?|ya no (quiero|voy|vengo|almuerzo))\b/;
+const CANCEL = /\b(cancel(ar|o|a|en|ado|ada|ame)?|anul(ar|o|a|en|ado|ada|ame)|no (me |lo |la )?consider[ea]n?r?|ya no (quiero|voy|vengo|almuerzo))\b/;
+/** A complaint ("no trajo mi almuerzo"): the order stands and IS charged. */
 const NO_TRAJO = /\bno (me |le |nos )?(trajo|trajeron|llego|llegaron)\b/;
 const AGOTO = /\bse agot(o|aron)\b/;
 const FEEDBACK = /\b(delicios[oa]s?|deli todo|muy ric[oa]s?|riquisim[oa]s?|le gusto|les gusto|me gusto|(estuvo|estaba) (muy )?(buen|ric|delicios)\w*)\b/;
 /** Words that make a message an order even without a dish name. */
 const ORDER_WORDS = /\b(menu|dieta|almuerzo|almuerzos|asistencia|considera|considerar|considere|anota|anotame|anotar|apunta|apuntame|me apunto|invitad[oa]s?|separa|separame|reserva|reservame|uno|una|opcion|plato|segundo|quiero|pedido|para mi)\b/;
-const INVITADO = /\binvitad[oa]s?\b/;
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** "invitado" and typos of it ("INVIDADO", "imvitado", "invtado", "invitada:"). */
+export function mentionsInvitado(body: string): boolean {
+  return core(body).split(" ").some((w) => {
+    const s = w.replace(/s$/, "");
+    if (s.length < 6 || s.length > 10 || !/^[ie]/.test(s)) return false;
+    const d = Math.min(editDistance(s, "invitado"), editDistance(s, "invitada"));
+    // 2 edits only for noun-like endings, so verbs ("invitar", "invito") don't count.
+    return d <= 1 || (d === 2 && /d[oa]$/.test(s));
+  });
+}
 
 /**
  * Common dishes / components (accent-free, lowercase). The menus Sylvia posts in
@@ -232,7 +258,7 @@ export function ignoreReason(body: string, vocab: Set<string> = new Set()): stri
   if (DELETED.test(p)) return "mensaje eliminado";
   if (MEDIA.test(p)) return "multimedia";
   if (CANCEL.test(p)) return "cancelación";
-  if (NO_TRAJO.test(p)) return "no trajo";
+  if (NO_TRAJO.test(p)) return "reclamo (no trajo, se cobra)";
   if (AGOTO.test(p)) return "se agotó";
   if (FEEDBACK.test(p)) return "agradecimiento / comentario";
   if (!hasOrder(body, vocab)) return SIN_PLATO;
@@ -240,7 +266,8 @@ export function ignoreReason(body: string, vocab: Set<string> = new Set()): stri
 }
 
 /** Cancellation-type reasons: they withdraw the sender's order for that day. */
-export const WITHDRAWS = new Set(["cancelación", "no trajo"]);
+/** Only explicit cancellations: a "no trajo" complaint keeps the order (it is charged). */
+export const WITHDRAWS = new Set(["cancelación"]);
 
 // ─── Headers ─────────────────────────────────────────────────────────────────
 
@@ -294,7 +321,7 @@ export function parseGrundfosTxt(content: string): ParseOutput {
   const ignored: IgnoredMsg[] = [];
   let service: string | null = null;
   let rollCall = false;
-  // sender identifier + service day withdrawn by "cancelar" / "no llegó"
+  // sender identifier + service day withdrawn by "cancelar" / "anular" / "no considerar"
   const withdrawn = new Set<string>();
   const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " / ").replace(/\s+/g, " ").trim();
 
@@ -339,14 +366,14 @@ export function parseGrundfosTxt(content: string): ParseOutput {
     if (reason) {
       ignored.push({ sender: msg.sender, date: msg.date, text: oneLine(msg.body).slice(0, 200), reason });
       if (WITHDRAWS.has(reason)) {
-        // "Ayer no llegó…" refers to the previous business day, not the current menu.
+        // "Cancela lo de ayer" refers to the previous business day, not the current menu.
         const day = /\bayer\b/.test(plain(msg.body)) ? prevBusinessDay(msg.date) : fecha;
         withdrawn.add(`${idKey(senderIdentifier(msg.sender))}|${day}`);
       }
       continue;
     }
 
-    const invitado = INVITADO.test(plain(msg.body));
+    const invitado = mentionsInvitado(msg.body);
     pedidos.push({
       fecha,
       msgDate: msg.date,
@@ -360,10 +387,10 @@ export function parseGrundfosTxt(content: string): ParseOutput {
     });
   }
 
-  // A cancellation / "no llegó" withdraws that sender's order(s) for that day.
+  // An explicit cancellation withdraws that sender's order(s) for that day.
   const kept = pedidos.filter((p) => {
     if (!withdrawn.has(`${idKey(p.id)}|${p.fecha}`)) return true;
-    ignored.push({ sender: p.sender, date: p.msgDate, text: p.text, reason: "retirado (canceló / no llegó)" });
+    ignored.push({ sender: p.sender, date: p.msgDate, text: p.text, reason: "retirado (canceló)" });
     return false;
   });
 
