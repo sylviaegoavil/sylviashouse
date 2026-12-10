@@ -49,7 +49,7 @@ export function ProductosEditor({
       return;
     }
     try {
-      await api(`/api/grundfos/productos/${p.id}`, { method: "PATCH", body: JSON.stringify(next) });
+      await api(`/api/grundfos/productos/${p.id}`, { method: "PATCH", body: JSON.stringify({ nombre: next.nombre, cantidad: next.cantidad, costo_unitario: next.costo_unitario }) });
       onChanged();
     } catch (err) { toast.error((err as Error).message); }
   }

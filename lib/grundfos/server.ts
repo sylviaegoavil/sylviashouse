@@ -24,6 +24,12 @@ export async function requireGrundfosAdmin(): Promise<
 
 /** Friendlier message when the SQL hasn't been run yet / unique violations. */
 export function dbError(error: { message: string; code?: string }): Response {
+  if (error.code === "PGRST204" || error.code === "42703") {
+    return Response.json(
+      { error: "Falta actualizar las tablas de GRUNDFOS en Supabase (vuelve a correr supabase-grundfos.sql)." },
+      { status: 503 },
+    );
+  }
   const missing = error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message);
   if (missing) {
     return Response.json(
@@ -122,7 +128,16 @@ export function cleanProducto(body: Record<string, unknown>) {
   if (!nombre) return { ok: false as const, error: "El nombre es obligatorio." };
   if (!Number.isFinite(cantidad) || cantidad < 0) return { ok: false as const, error: "Cantidad inválida." };
   if (!Number.isFinite(costo) || costo < 0) return { ok: false as const, error: "Costo inválido." };
-  return { ok: true as const, value: { nombre, cantidad, costo_unitario: costo } };
+  const value: { nombre: string; cantidad: number; costo_unitario: number; fecha?: string | null; nota?: string | null } =
+    { nombre, cantidad, costo_unitario: costo };
+  // fecha / nota only when sent (older rows and the products editor don't use them)
+  if ("fecha" in body) {
+    const f = body.fecha ? String(body.fecha) : null;
+    if (f && !/^\d{4}-\d{2}-\d{2}$/.test(f)) return { ok: false as const, error: "Fecha inválida." };
+    value.fecha = f;
+  }
+  if ("nota" in body) value.nota = String(body.nota ?? "").trim() || null;
+  return { ok: true as const, value };
 }
 
 export interface GrillaData {
@@ -150,7 +165,8 @@ export async function loadGrillaData(
       .limit(20000),
     supabase
       .from("grundfos_productos")
-      .select("id, periodo, nombre, cantidad, costo_unitario")
+      // "*": fecha / nota exist only after supabase-grundfos.sql's step 7
+      .select("*")
       .eq("periodo", periodo)
       .order("created_at"),
   ]);
@@ -164,7 +180,11 @@ export async function loadGrillaData(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       personas: (personas.data ?? []).map((r: any) => toPersona(r)),
       raciones: (raciones.data ?? []).map((r) => ({ ...r, cantidad: Number(r.cantidad) })) as Racion[],
-      productos: (productos.data ?? []).map((p) => ({ ...p, cantidad: Number(p.cantidad), costo_unitario: Number(p.costo_unitario) })) as Producto[],
+      productos: (productos.data ?? []).map((p) => ({
+        id: p.id, periodo: p.periodo, nombre: p.nombre,
+        cantidad: Number(p.cantidad), costo_unitario: Number(p.costo_unitario),
+        fecha: p.fecha ?? null, nota: p.nota ?? null,
+      })) as Producto[],
     },
   };
 }

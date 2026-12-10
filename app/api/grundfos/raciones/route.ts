@@ -4,7 +4,8 @@ import { requireGrundfosAdmin, dbError } from "@/lib/grundfos/server";
 /**
  * PUT /api/grundfos/raciones — fija la cantidad de una persona en un día.
  * Una edición a mano queda con origen 'manual' (recargar el TXT no la pisa).
- * cantidad 0 → se borra la fila.
+ * cantidad 0 → se borra la fila. `nota` es opcional (Pedidos manuales); si no
+ * se envía, se conserva la que tenía.
  */
 export async function PUT(request: NextRequest) {
   const auth = await requireGrundfosAdmin();
@@ -23,9 +24,12 @@ export async function PUT(request: NextRequest) {
     return Response.json({ ok: true, deleted: true });
   }
 
+  const row: { persona_id: string; fecha: string; cantidad: number; origen: "manual"; nota?: string | null } =
+    { persona_id: personaId, fecha, cantidad, origen: "manual" };
+  if (body && "nota" in body) row.nota = String(body.nota ?? "").trim().slice(0, 300) || null;
   const { data, error } = await auth.supabase
     .from("grundfos_raciones")
-    .upsert({ persona_id: personaId, fecha, cantidad, origen: "manual" }, { onConflict: "persona_id,fecha" })
+    .upsert(row, { onConflict: "persona_id,fecha" })
     .select("id, persona_id, fecha, cantidad, origen, nota")
     .single();
   if (error) return dbError(error);
