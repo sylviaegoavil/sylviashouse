@@ -3,12 +3,12 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Plus, Search, Settings2, Trash2, Upload, Users, X } from "lucide-react";
+import { Loader2, Plus, Search, Settings2, Upload, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { C } from "@/lib/design-tokens";
 import {
   type GrundfosConfig, type Grupo, type Persona, type Producto, type Racion,
-  CANASTA_DEFAULT, GRUPOS, currentPeriodo, isBusinessDay, isValidPeriodo, liquidacion, money,
+  GRUPOS, almuerzosCobrables, currentPeriodo, isBusinessDay, isValidPeriodo, liquidacion, money,
   periodDates, periodoLabel, periodoRangeLabel, round2, weekday,
 } from "@/lib/grundfos/core";
 import {
@@ -16,6 +16,7 @@ import {
   inputCls, labelCls, mono, serif, GRUPO_COLORS,
 } from "@/components/grundfos/ui";
 import { PersonaDialog } from "@/components/grundfos/PersonaDialog";
+import { ProductosEditor } from "@/components/grundfos/ProductosEditor";
 
 interface GrillaData {
   periodo: string;
@@ -147,7 +148,7 @@ function GrillaBody({
   const almGpe = totalFor(all("gpe"));
   const almExt = totalFor(all("externo"));
   const almLid = totalFor(all("lider"));
-  const cobrables = almGpe + almExt;
+  const cobrables = almuerzosCobrables(personas, raciones);
   const liq = liquidacion(cobrables, productos, config);
   const descuento = (n: number) => round2(n * config.valor_descuento);
 
@@ -292,11 +293,8 @@ function GrillaBody({
         </div>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Resumen cobrables={cobrables} lideres={almLid} productos={productos} config={config} liq={liq}
-          onConfigSaved={(c) => setData((d) => (d ? { ...d, config: c } : d))} />
-        <Productos periodo={periodo} productos={productos} reload={reload} />
-      </div>
+      <Resumen periodo={periodo} cobrables={cobrables} lideres={almLid} productos={productos} config={config} liq={liq}
+        reload={reload} onConfigSaved={(c) => setData((d) => (d ? { ...d, config: c } : d))} />
     </>
   );
 }
@@ -353,10 +351,10 @@ function EditableCell({ racion, offDay, onSave }: { racion?: Racion; offDay: boo
 // ─── Settlement summary + config ────────────────────────────────────────────
 
 function Resumen({
-  cobrables, lideres, productos, config, liq, onConfigSaved,
+  periodo, cobrables, lideres, productos, config, liq, reload, onConfigSaved,
 }: {
-  cobrables: number; lideres: number; productos: Producto[]; config: GrundfosConfig;
-  liq: ReturnType<typeof liquidacion>; onConfigSaved: (c: GrundfosConfig) => void;
+  periodo: string; cobrables: number; lideres: number; productos: Producto[]; config: GrundfosConfig;
+  liq: ReturnType<typeof liquidacion>; reload: () => void; onConfigSaved: (c: GrundfosConfig) => void;
 }) {
   const [editCfg, setEditCfg] = useState(false);
   const [cfg, setCfg] = useState({ precio: String(config.precio_almuerzo), desc: String(config.valor_descuento), igv: String(config.igv_pct) });
@@ -406,6 +404,14 @@ function Resumen({
         </div>
       )}
 
+      <div className="grid gap-6 lg:grid-cols-2">
+      <div>
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h3 className={`m-0 ${labelCls}`}>Productos manuales</h3>
+          <Link href={`/grundfos/productos?periodo=${periodo}`} className="text-[12px] font-semibold" style={{ color: C.accent }}>Abrir pantalla</Link>
+        </div>
+        <ProductosEditor periodo={periodo} productos={productos} onChanged={reload} />
+      </div>
       <div className="text-[14px]">
         {line(<>Almuerzos (GPE + Externo): {cobrables} × {money(config.precio_almuerzo)}</>, money(liq.almuerzosMonto))}
         {productos.map((p) => (
@@ -424,65 +430,7 @@ function Resumen({
           Precio sin IGV. Líderes: {lideres} {lideres === 1 ? "almuerzo" : "almuerzos"} (van en 0). “Valor a descontar” ({money(config.valor_descuento)} por ración, incl. IGV) es informativo.
         </p>
       </div>
-    </Card>
-  );
-}
-
-// ─── Manual products (fruit basket) ─────────────────────────────────────────
-
-function Productos({ periodo, productos, reload }: { periodo: string; productos: Producto[]; reload: () => void }) {
-  const [busy, setBusy] = useState(false);
-
-  async function add() {
-    setBusy(true);
-    try {
-      await api("/api/grundfos/productos", {
-        method: "POST",
-        body: JSON.stringify({ periodo, nombre: CANASTA_DEFAULT.nombre, cantidad: 1, costo_unitario: CANASTA_DEFAULT.costo_unitario }),
-      });
-      reload();
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  }
-  async function update(p: Producto, patch: Partial<Producto>) {
-    const next = { ...p, ...patch };
-    if (next.nombre === p.nombre && Number(next.cantidad) === Number(p.cantidad) && Number(next.costo_unitario) === Number(p.costo_unitario)) return;
-    try {
-      await api(`/api/grundfos/productos/${p.id}`, { method: "PATCH", body: JSON.stringify(next) });
-      reload();
-    } catch (e) { toast.error((e as Error).message); }
-  }
-  async function remove(p: Producto) {
-    if (!confirm(`¿Quitar "${p.nombre}" del periodo?`)) return;
-    try { await api(`/api/grundfos/productos/${p.id}`, { method: "DELETE" }); reload(); }
-    catch (e) { toast.error((e as Error).message); }
-  }
-
-  return (
-    <Card className="p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="m-0 text-[20px] font-normal" style={serif}>Productos manuales</h2>
-        <button type="button" className={btnGhost} onClick={add} disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Canasta de frutas
-        </button>
       </div>
-      {productos.length === 0 ? (
-        <p className="m-0 text-[14px]" style={{ color: C.muted }}>Sin productos en este periodo. La canasta de frutas va a {money(CANASTA_DEFAULT.costo_unitario)} c/u.</p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-[1fr_70px_90px_90px_32px] gap-2 text-[11px] font-semibold uppercase" style={{ color: C.muted }}>
-            <span>Producto</span><span className="text-right">Cant.</span><span className="text-right">Costo c/u</span><span className="text-right">Importe</span><span />
-          </div>
-          {productos.map((p) => (
-            <div key={p.id} className="grid grid-cols-[1fr_70px_90px_90px_32px] items-center gap-2">
-              <input className={inputCls} defaultValue={p.nombre} onBlur={(e) => update(p, { nombre: e.target.value.trim() || p.nombre })} />
-              <input className={`${inputCls} text-right`} inputMode="decimal" defaultValue={String(p.cantidad)} onBlur={(e) => update(p, { cantidad: Number(e.target.value) || 0 })} />
-              <input className={`${inputCls} text-right`} inputMode="decimal" defaultValue={String(p.costo_unitario)} onBlur={(e) => update(p, { costo_unitario: Number(e.target.value) || 0 })} />
-              <span className="text-right text-[14px]" style={{ fontVariantNumeric: "tabular-nums" }}>{money(round2(Number(p.cantidad) * Number(p.costo_unitario)))}</span>
-              <button type="button" onClick={() => remove(p)} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#F4ECE4]" style={{ color: C.accent }} aria-label="Quitar"><Trash2 className="h-4 w-4" /></button>
-            </div>
-          ))}
-        </div>
-      )}
     </Card>
   );
 }

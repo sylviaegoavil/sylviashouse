@@ -43,6 +43,8 @@ interface NavSection {
   items: NavItem[];
   /** Per-client screens: under GRUNDFOS they point to /grundfos/... */
   clientScoped?: boolean;
+  /** Only shown while ILM is the active client (hidden for GRUNDFOS). */
+  ilmOnly?: boolean;
 }
 
 const SECTIONS: NavSection[] = [
@@ -81,6 +83,7 @@ const SECTIONS: NavSection[] = [
   {
     // Company staff documents (not the client workers). Admins only.
     title: "Documentos",
+    ilmOnly: true,
     items: [
       { href: "/vigencias", label: "Vigencias", icon: CalendarClock, adminOnly: true },
       { href: "/vigencias/alertas", label: "Alertas por correo", icon: BellRing, adminOnly: true },
@@ -110,7 +113,7 @@ const SECTIONS: NavSection[] = [
 /** Menu for the active client's section (ILM keeps the original routes). */
 function sectionsFor(section: ClientSection): NavSection[] {
   if (section === "ilm") return SECTIONS;
-  return SECTIONS.map((s) =>
+  return SECTIONS.filter((s) => !s.ilmOnly).map((s) =>
     s.clientScoped ? { ...s, items: s.items.map((i) => ({ ...i, href: toGrundfosPath(i.href) })) } : s,
   );
 }

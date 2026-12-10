@@ -205,6 +205,12 @@ export function idKey(i: Identificador): string {
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** Charged lunches: GPE + Externo rations (Líderes go at 0). */
+export function almuerzosCobrables(personas: Pick<Persona, "id" | "grupo">[], raciones: Pick<Racion, "persona_id" | "cantidad">[]): number {
+  const cobrable = new Set(personas.filter((p) => p.grupo === "gpe" || p.grupo === "externo").map((p) => p.id));
+  return raciones.reduce((a, r) => a + (cobrable.has(r.persona_id) ? Number(r.cantidad) : 0), 0);
+}
+
 export function liquidacion(almuerzosCobrables: number, productos: Pick<Producto, "cantidad" | "costo_unitario">[], cfg: GrundfosConfig) {
   const almuerzosMonto = round2(almuerzosCobrables * cfg.precio_almuerzo);
   const productosMonto = round2(productos.reduce((a, p) => a + Number(p.cantidad) * Number(p.costo_unitario), 0));
