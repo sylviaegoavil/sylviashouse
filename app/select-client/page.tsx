@@ -60,8 +60,8 @@ export default function SelectClientPage() {
         .then((d) => setStats(d))
         .catch(() => {});
     }
-    // GRUNDFOS's tables are admin-only (same rule as its section).
-    if (profile.role !== "readonly" && activeClients.some((c) => sectionForClient(c) === "grundfos")) {
+    // Admins and "Solo lectura" users of GRUNDFOS can read its padrón.
+    if (activeClients.some((c) => sectionForClient(c) === "grundfos")) {
       fetch("/api/grundfos/resumen")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => setGfStats(d))

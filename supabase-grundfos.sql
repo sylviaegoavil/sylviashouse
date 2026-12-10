@@ -3,8 +3,9 @@
 -- grundfos_), separadas de ILM. Correr una vez en Supabase → SQL Editor.
 -- Es idempotente (se puede re-correr).
 --
--- Acceso: igual que Documentos → SOLO administradores activos
--- (super_admin / client_admin), vía public.is_staff_admin().
+-- Acceso: cualquier usuario autenticado LEE (solo lectura ve Dashboard,
+-- Grilla y Personal); solo administradores activos (super_admin /
+-- client_admin, vía public.is_staff_admin()) escriben.
 -- ============================================================================
 
 -- 0) Función de admin (la misma de supabase-documentos.sql; se re-crea igual
@@ -123,32 +124,86 @@ CREATE TRIGGER grundfos_config_updated_at
   BEFORE UPDATE ON public.grundfos_config
   FOR EACH ROW EXECUTE FUNCTION public.grundfos_touch_updated_at();
 
--- 6) RLS: solo administradores
-ALTER TABLE public.grundfos_personas        ENABLE ROW LEVEL SECURITY;
+-- 6) RLS: cualquier usuario autenticado puede LEER (Dashboard, Grilla y
+--    Personal para "Solo lectura", igual que en ILM); solo los
+--    administradores (is_staff_admin) pueden escribir.
+--    Reemplaza las políticas anteriores "Admins manage ..." (FOR ALL).
+
+ALTER TABLE public.grundfos_personas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.grundfos_identificadores ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.grundfos_raciones        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.grundfos_productos       ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.grundfos_config          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.grundfos_raciones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.grundfos_productos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.grundfos_config ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Admins manage grundfos_personas" ON public.grundfos_personas;
-CREATE POLICY "Admins manage grundfos_personas" ON public.grundfos_personas
-  FOR ALL TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+DROP POLICY IF EXISTS "Authenticated read grundfos_personas" ON public.grundfos_personas;
+DROP POLICY IF EXISTS "Admins insert grundfos_personas" ON public.grundfos_personas;
+DROP POLICY IF EXISTS "Admins update grundfos_personas" ON public.grundfos_personas;
+DROP POLICY IF EXISTS "Admins delete grundfos_personas" ON public.grundfos_personas;
+CREATE POLICY "Authenticated read grundfos_personas" ON public.grundfos_personas
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins insert grundfos_personas" ON public.grundfos_personas
+  FOR INSERT TO authenticated WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins update grundfos_personas" ON public.grundfos_personas
+  FOR UPDATE TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins delete grundfos_personas" ON public.grundfos_personas
+  FOR DELETE TO authenticated USING (public.is_staff_admin());
 
 DROP POLICY IF EXISTS "Admins manage grundfos_identificadores" ON public.grundfos_identificadores;
-CREATE POLICY "Admins manage grundfos_identificadores" ON public.grundfos_identificadores
-  FOR ALL TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+DROP POLICY IF EXISTS "Authenticated read grundfos_identificadores" ON public.grundfos_identificadores;
+DROP POLICY IF EXISTS "Admins insert grundfos_identificadores" ON public.grundfos_identificadores;
+DROP POLICY IF EXISTS "Admins update grundfos_identificadores" ON public.grundfos_identificadores;
+DROP POLICY IF EXISTS "Admins delete grundfos_identificadores" ON public.grundfos_identificadores;
+CREATE POLICY "Authenticated read grundfos_identificadores" ON public.grundfos_identificadores
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins insert grundfos_identificadores" ON public.grundfos_identificadores
+  FOR INSERT TO authenticated WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins update grundfos_identificadores" ON public.grundfos_identificadores
+  FOR UPDATE TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins delete grundfos_identificadores" ON public.grundfos_identificadores
+  FOR DELETE TO authenticated USING (public.is_staff_admin());
 
 DROP POLICY IF EXISTS "Admins manage grundfos_raciones" ON public.grundfos_raciones;
-CREATE POLICY "Admins manage grundfos_raciones" ON public.grundfos_raciones
-  FOR ALL TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+DROP POLICY IF EXISTS "Authenticated read grundfos_raciones" ON public.grundfos_raciones;
+DROP POLICY IF EXISTS "Admins insert grundfos_raciones" ON public.grundfos_raciones;
+DROP POLICY IF EXISTS "Admins update grundfos_raciones" ON public.grundfos_raciones;
+DROP POLICY IF EXISTS "Admins delete grundfos_raciones" ON public.grundfos_raciones;
+CREATE POLICY "Authenticated read grundfos_raciones" ON public.grundfos_raciones
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins insert grundfos_raciones" ON public.grundfos_raciones
+  FOR INSERT TO authenticated WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins update grundfos_raciones" ON public.grundfos_raciones
+  FOR UPDATE TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins delete grundfos_raciones" ON public.grundfos_raciones
+  FOR DELETE TO authenticated USING (public.is_staff_admin());
 
 DROP POLICY IF EXISTS "Admins manage grundfos_productos" ON public.grundfos_productos;
-CREATE POLICY "Admins manage grundfos_productos" ON public.grundfos_productos
-  FOR ALL TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+DROP POLICY IF EXISTS "Authenticated read grundfos_productos" ON public.grundfos_productos;
+DROP POLICY IF EXISTS "Admins insert grundfos_productos" ON public.grundfos_productos;
+DROP POLICY IF EXISTS "Admins update grundfos_productos" ON public.grundfos_productos;
+DROP POLICY IF EXISTS "Admins delete grundfos_productos" ON public.grundfos_productos;
+CREATE POLICY "Authenticated read grundfos_productos" ON public.grundfos_productos
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins insert grundfos_productos" ON public.grundfos_productos
+  FOR INSERT TO authenticated WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins update grundfos_productos" ON public.grundfos_productos
+  FOR UPDATE TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins delete grundfos_productos" ON public.grundfos_productos
+  FOR DELETE TO authenticated USING (public.is_staff_admin());
 
 DROP POLICY IF EXISTS "Admins manage grundfos_config" ON public.grundfos_config;
-CREATE POLICY "Admins manage grundfos_config" ON public.grundfos_config
-  FOR ALL TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+DROP POLICY IF EXISTS "Authenticated read grundfos_config" ON public.grundfos_config;
+DROP POLICY IF EXISTS "Admins insert grundfos_config" ON public.grundfos_config;
+DROP POLICY IF EXISTS "Admins update grundfos_config" ON public.grundfos_config;
+DROP POLICY IF EXISTS "Admins delete grundfos_config" ON public.grundfos_config;
+CREATE POLICY "Authenticated read grundfos_config" ON public.grundfos_config
+  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Admins insert grundfos_config" ON public.grundfos_config
+  FOR INSERT TO authenticated WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins update grundfos_config" ON public.grundfos_config
+  FOR UPDATE TO authenticated USING (public.is_staff_admin()) WITH CHECK (public.is_staff_admin());
+CREATE POLICY "Admins delete grundfos_config" ON public.grundfos_config
+  FOR DELETE TO authenticated USING (public.is_staff_admin());
 
 -- 7) Pedidos manuales: un adicional suelto (concepto libre) puede llevar
 --    el día y una nota. Ambas opcionales; los productos de siempre no las usan.

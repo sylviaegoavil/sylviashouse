@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { requireGrundfosAdmin, dbError, loadConfig } from "@/lib/grundfos/server";
+import { requireGrundfosAdmin, requireGrundfosReader, dbError, loadConfig } from "@/lib/grundfos/server";
 import { logAudit } from "@/lib/audit";
 
 export async function GET() {
-  const auth = await requireGrundfosAdmin();
+  const auth = await requireGrundfosReader();
   if (!auth.ok) return auth.response;
   return Response.json(await loadConfig(auth.supabase));
 }

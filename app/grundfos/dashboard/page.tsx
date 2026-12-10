@@ -13,7 +13,7 @@ import {
   currentPeriodo, ddmm, isValidPeriodo, money, periodoLabel, periodoRangeLabel, weekday,
 } from "@/lib/grundfos/core";
 import { dashboardStats } from "@/lib/grundfos/dashboard";
-import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif, GRUPO_COLORS } from "@/components/grundfos/ui";
+import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif, GRUPO_COLORS, useGrundfosCanEdit } from "@/components/grundfos/ui";
 import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface GrillaData {
@@ -55,6 +55,7 @@ function Dashboard() {
   const data = loaded && loaded.periodo === periodo ? loaded : null;
   const [error, setError] = useState<LoadError | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const canEdit = useGrundfosCanEdit();
 
   const load = useCallback(
     () => api<GrillaData>(`/api/grundfos/grilla?periodo=${periodo}`)
@@ -162,9 +163,11 @@ function Dashboard() {
                 <span className="font-bold">Total a facturar</span>
                 <span className="text-[22px]" style={{ ...serif, fontVariantNumeric: "tabular-nums", color: "#F4B9A6" }}>{money(s.liq.total)}</span>
               </div>
-              <Link href={`/grundfos/productos?periodo=${periodo}`} className="mt-3 inline-block text-[13px] font-semibold" style={{ color: C.accent }}>
-                Editar productos manuales →
-              </Link>
+              {canEdit && (
+                <Link href={`/grundfos/productos?periodo=${periodo}`} className="mt-3 inline-block text-[13px] font-semibold" style={{ color: C.accent }}>
+                  Editar productos manuales →
+                </Link>
+              )}
             </Card>
           </div>
 

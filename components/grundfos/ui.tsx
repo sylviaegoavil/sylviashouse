@@ -1,8 +1,10 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { C, FONT } from "@/lib/design-tokens";
+import { useAuth } from "@/components/AuthProvider";
 
 export const serif: React.CSSProperties = { fontFamily: FONT.serif };
 export const mono: React.CSSProperties = { fontFamily: FONT.mono };
@@ -112,3 +114,31 @@ export const GRUPO_COLORS: Record<string, { bg: string; fg: string }> = {
   externo: { bg: "#F4ECE4", fg: "#6E5A50" },
   lider: { bg: "#EFE3EC", fg: "#6B3F5C" },
 };
+
+/**
+ * Can the signed-in user edit GRUNDFOS? Admins yes; "Solo lectura" only sees
+ * Dashboard, Grilla and Personal (same split as ILM). The API enforces it too.
+ */
+export function useGrundfosCanEdit(): boolean {
+  const { profile } = useAuth();
+  return !!profile && profile.role !== "readonly";
+}
+
+/** Admin-only GRUNDFOS screens (Cargar TXT, Padrón, Productos, Pedidos manuales, Facturación). */
+export function AdminOnly({ children }: { children: React.ReactNode }) {
+  const { profile, loading } = useAuth();
+  if (loading || !profile) return null;
+  if (profile.role === "readonly") {
+    return (
+      <div className="mx-auto flex max-w-[620px] flex-col items-center gap-3 px-4 py-20 text-center" style={{ fontFamily: FONT.sans, color: C.ink }}>
+        <ShieldAlert className="h-10 w-10" style={{ color: C.faint }} />
+        <h2 className="m-0 text-[24px]" style={serif}>Solo administradores</h2>
+        <p className="m-0 text-[15px]" style={{ color: C.mutedStrong }}>
+          Tu usuario es de solo lectura: puedes ver el Dashboard, la Grilla y Personal de GRUNDFOS.
+        </p>
+        <Link href="/grundfos/dashboard" className="mt-2 text-[14px] font-semibold" style={{ color: C.accent }}>Ir al Dashboard →</Link>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}

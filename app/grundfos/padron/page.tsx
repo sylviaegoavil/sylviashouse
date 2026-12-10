@@ -7,13 +7,12 @@ import { toast } from "sonner";
 import { C } from "@/lib/design-tokens";
 import { GRUPOS, type Persona } from "@/lib/grundfos/core";
 import {
-  PageShell, PageHeader, Card, StatCard, BlockingError, api, btnPrimary, btnGhost, mono, GRUPO_COLORS,
-} from "@/components/grundfos/ui";
+  PageShell, PageHeader, Card, StatCard, BlockingError, api, btnPrimary, btnGhost, mono, GRUPO_COLORS, AdminOnly } from "@/components/grundfos/ui";
 import { PersonaDialog } from "@/components/grundfos/PersonaDialog";
 
 type LoadError = { message: string; status?: number; missingTable?: boolean };
 
-export default function GrundfosPadronPage() {
+function GrundfosPadronPageContent() {
   const [personas, setPersonas] = useState<Persona[] | null>(null);
   const [error, setError] = useState<LoadError | null>(null);
   const [search, setSearch] = useState("");
@@ -138,5 +137,14 @@ export default function GrundfosPadronPage() {
         />
       )}
     </PageShell>
+  );
+}
+
+/** Admin only: "Solo lectura" sees a notice instead (the API refuses too). */
+export default function GrundfosPadronPage() {
+  return (
+    <AdminOnly>
+      <GrundfosPadronPageContent />
+    </AdminOnly>
   );
 }

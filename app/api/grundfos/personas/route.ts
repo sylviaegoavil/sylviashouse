@@ -1,12 +1,15 @@
 import { NextRequest } from "next/server";
 import {
-  requireGrundfosAdmin, dbError, cleanPersona, replaceIdentificadores, toPersona, PERSONA_SELECT,
+  requireGrundfosAdmin, requireGrundfosReader, dbError, cleanPersona, replaceIdentificadores, toPersona, PERSONA_SELECT,
 } from "@/lib/grundfos/server";
 import { logAudit } from "@/lib/audit";
 
-/** GET /api/grundfos/personas — padrón completo con identificadores. */
+/**
+ * GET /api/grundfos/personas — padrón completo. Los identificadores de
+ * WhatsApp (teléfonos) solo van a administradores; solo lectura no los ve.
+ */
 export async function GET() {
-  const auth = await requireGrundfosAdmin();
+  const auth = await requireGrundfosReader();
   if (!auth.ok) return auth.response;
   const { data, error } = await auth.supabase
     .from("grundfos_personas")
@@ -15,7 +18,8 @@ export async function GET() {
     .limit(5000);
   if (error) return dbError(error);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return Response.json((data ?? []).map((r: any) => toPersona(r)));
+  const personas = (data ?? []).map((r: any) => toPersona(r));
+  return Response.json(auth.isAdmin ? personas : personas.map((p) => ({ ...p, identificadores: [] })));
 }
 
 /** POST /api/grundfos/personas — crear persona (+ identificadores). */

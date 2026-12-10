@@ -1,11 +1,11 @@
 import { NextRequest } from "next/server";
-import { requireGrundfosAdmin, dbError, loadGrillaData } from "@/lib/grundfos/server";
+import { requireGrundfosReader, dbError, loadGrillaData } from "@/lib/grundfos/server";
 import { isValidPeriodo } from "@/lib/grundfos/core";
 import { generateGrundfosExcel, grundfosExcelFileName } from "@/lib/grundfos/excel";
 
 /** GET /api/grundfos/excel?periodo=YYYY-MM — settlement Excel with the grilla's data. */
 export async function GET(request: NextRequest) {
-  const auth = await requireGrundfosAdmin();
+  const auth = await requireGrundfosReader();
   if (!auth.ok) return auth.response;
   const periodo = request.nextUrl.searchParams.get("periodo");
   if (!isValidPeriodo(periodo)) return Response.json({ error: "Periodo inválido" }, { status: 400 });

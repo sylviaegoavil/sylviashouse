@@ -22,6 +22,26 @@ export async function requireGrundfosAdmin(): Promise<
   return { ok: true, ctx, supabase: await createServerSupabaseClientSSR() };
 }
 
+/**
+ * Read gate for the GRUNDFOS API (Dashboard, Grilla, Personal, Excel): admins,
+ * and "Solo lectura" users assigned to the GRUNDFOS client — like ILM, where
+ * readonly users see their client's screens. Writes keep requireGrundfosAdmin.
+ * RLS (supabase-grundfos.sql) lets any signed-in user SELECT and only
+ * is_staff_admin() write.
+ */
+export async function requireGrundfosReader(): Promise<
+  | { ok: true; ctx: AuthContext; supabase: Supa; isAdmin: boolean }
+  | { ok: false; response: Response }
+> {
+  const ctx = await getAuthContext();
+  if (!ctx) return { ok: false, response: Response.json({ error: "No autorizado" }, { status: 403 }) };
+  const isAdmin = canEdit(ctx.profile.role);
+  if (!isAdmin && !ctx.clients.some((c) => /GRUNDFOS/i.test(c.name))) {
+    return { ok: false, response: Response.json({ error: "No tienes acceso a GRUNDFOS" }, { status: 403 }) };
+  }
+  return { ok: true, ctx, supabase: await createServerSupabaseClientSSR(), isAdmin };
+}
+
 /** Friendlier message when the SQL hasn't been run yet / unique violations. */
 export function dbError(error: { message: string; code?: string }): Response {
   if (error.code === "PGRST204" || error.code === "42703") {

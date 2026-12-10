@@ -1,9 +1,9 @@
-import { requireGrundfosAdmin, dbError } from "@/lib/grundfos/server";
+import { requireGrundfosReader, dbError } from "@/lib/grundfos/server";
 import type { Grupo } from "@/lib/grundfos/core";
 
 /** GET /api/grundfos/resumen — personas activas del padrón, por grupo (tarjeta del selector de cliente). */
 export async function GET() {
-  const auth = await requireGrundfosAdmin();
+  const auth = await requireGrundfosReader();
   if (!auth.ok) return auth.response;
   const { data, error } = await auth.supabase.from("grundfos_personas").select("grupo").eq("activo", true).limit(5000);
   if (error) return dbError(error);

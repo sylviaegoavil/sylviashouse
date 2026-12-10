@@ -13,7 +13,7 @@ import {
 } from "@/lib/grundfos/core";
 import {
   PageShell, PageHeader, Card, StatCard, BlockingError, api, btnGhost, btnPrimary,
-  inputCls, labelCls, mono, serif, GRUPO_COLORS,
+  inputCls, labelCls, mono, serif, GRUPO_COLORS, useGrundfosCanEdit,
 } from "@/components/grundfos/ui";
 import { PersonaDialog } from "@/components/grundfos/PersonaDialog";
 import { ProductosEditor } from "@/components/grundfos/ProductosEditor";
@@ -61,6 +61,8 @@ function Grilla() {
   useEffect(() => { load(); }, [load]);
 
   const setPeriodo = (p: string) => router.replace(`/grundfos/grilla?periodo=${p}`);
+  // "Solo lectura" sees the grilla without editing (like ILM).
+  const canEdit = useGrundfosCanEdit();
 
   if (error) return <BlockingError error={error} />;
 
@@ -73,7 +75,7 @@ function Grilla() {
           <>
             <PeriodNav periodo={periodo} onChange={setPeriodo} onRefresh={load} onDeleted={load} />
             <a href={`/api/grundfos/excel?periodo=${periodo}`} download className={btnGhost}><Download className="h-4 w-4" /> Descargar Excel</a>
-            <Link href="/grundfos/padron" className={btnGhost}><Users className="h-4 w-4" /> Padrón</Link>
+            {canEdit && <Link href="/grundfos/padron" className={btnGhost}><Users className="h-4 w-4" /> Padrón</Link>}
           </>
         }
       />
@@ -88,9 +90,10 @@ function Grilla() {
           onNewPersona={() => setEditingPersona("new")}
           onEditPersona={(p) => setEditingPersona(p)}
           reload={load}
+          canEdit={canEdit}
         />
       )}
-      {editingPersona && (
+      {canEdit && editingPersona && (
         <PersonaDialog
           persona={editingPersona === "new" ? null : editingPersona}
           onClose={() => setEditingPersona(null)}
@@ -102,7 +105,7 @@ function Grilla() {
 }
 
 function GrillaBody({
-  data, setData, search, setSearch, onNewPersona, onEditPersona, reload,
+  data, setData, search, setSearch, onNewPersona, onEditPersona, reload, canEdit,
 }: {
   data: GrillaData;
   setData: React.Dispatch<React.SetStateAction<GrillaData | null>>;
@@ -111,6 +114,7 @@ function GrillaBody({
   onNewPersona: () => void;
   onEditPersona: (p: Persona) => void;
   reload: () => void;
+  canEdit: boolean;
 }) {
   const { periodo, config, personas, raciones, productos } = data;
 
@@ -193,11 +197,11 @@ function GrillaBody({
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar persona o DNI" className="min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none" />
             {search && <button onClick={() => setSearch("")} style={{ color: C.icon }} aria-label="Limpiar"><X className="h-3.5 w-3.5" /></button>}
           </label>
-          <button type="button" className={btnGhost} onClick={onNewPersona}><Plus className="h-4 w-4" /> Persona</button>
+          {canEdit && <button type="button" className={btnGhost} onClick={onNewPersona}><Plus className="h-4 w-4" /> Persona</button>}
           <div className="ml-auto flex flex-wrap items-center gap-4 text-xs" style={{ color: C.mutedStrong }}>
             <span className="flex items-center gap-1.5"><span className="inline-block h-4 w-4 rounded" style={{ background: C.orderBg }} /> Del TXT</span>
             <span className="flex items-center gap-1.5"><span className="inline-block h-4 w-4 rounded" style={{ background: "#FFFFFF", boxShadow: `inset 0 0 0 1.5px ${C.accent}` }} /> Editado a mano</span>
-            <span>Clic en una celda para editar</span>
+            <span>{canEdit ? "Clic en una celda para editar" : "Solo lectura"}</span>
           </div>
         </div>
 
@@ -246,7 +250,7 @@ function GrillaBody({
                       return (
                         <tr key={p.id} className="group/row">
                           <td className="sticky left-0 z-10 h-10 overflow-hidden px-3.5 group-hover/row:!bg-[#FDF7F1]" style={nameCell}>
-                            <button type="button" onClick={() => onEditPersona(p)} className="block w-full text-left" title="Editar persona">
+                            <button type="button" onClick={() => canEdit && onEditPersona(p)} className={`block w-full text-left ${canEdit ? "" : "cursor-default"}`} title={canEdit ? "Editar persona" : undefined}>
                               <span className="block truncate font-semibold leading-tight">{p.nombre}{!p.activo && <span className="font-normal" style={{ color: C.faint }}> (inactivo)</span>}</span>
                               <span className="block truncate text-[10px] leading-tight" style={{ ...mono, color: C.faint }}>{p.dni ?? p.cargo ?? "—"}</span>
                             </button>
@@ -256,7 +260,7 @@ function GrillaBody({
                               key={d}
                               racion={byPersona.get(p.id)?.get(d)}
                               offDay={!isBusinessDay(d)}
-                              onSave={(n) => setCell(p, d, n)}
+                              onSave={canEdit ? (n) => setCell(p, d, n) : undefined}
                             />
                           ))}
                           <td className="px-2 text-right text-[13px] font-bold group-hover/row:!bg-[#FDF7F1]" style={{ ...totB, color: t ? undefined : C.faint }}>{t}</td>
@@ -298,14 +302,15 @@ function GrillaBody({
       </Card>
 
       <Resumen periodo={periodo} cobrables={cobrables} lideres={almLid} productos={productos} config={config} liq={liq}
-        reload={reload} onConfigSaved={(c) => setData((d) => (d ? { ...d, config: c } : d))} />
+        reload={reload} canEdit={canEdit} onConfigSaved={(c) => setData((d) => (d ? { ...d, config: c } : d))} />
     </>
   );
 }
 
 // ─── Editable cell ───────────────────────────────────────────────────────────
 
-function EditableCell({ racion, offDay, onSave }: { racion?: Racion; offDay: boolean; onSave: (n: number) => void }) {
+/** onSave missing → read only ("Solo lectura"). */
+function EditableCell({ racion, offDay, onSave }: { racion?: Racion; offDay: boolean; onSave?: (n: number) => void }) {
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState("");
   const n = racion?.cantidad ?? 0;
@@ -314,15 +319,15 @@ function EditableCell({ racion, offDay, onSave }: { racion?: Racion; offDay: boo
     setEditing(false);
     const v = val.trim() === "" ? 0 : Number(val);
     if (!Number.isInteger(v) || v < 0 || v > 50) { toast.error("Cantidad inválida"); return; }
-    onSave(v);
+    onSave?.(v);
   };
 
   return (
     <td
-      className="cursor-pointer p-0 text-center group-hover/row:!bg-[#FDF7F1]"
+      className={`${onSave ? "cursor-pointer" : ""} p-0 text-center group-hover/row:!bg-[#FDF7F1]`}
       style={{ borderBottom: `1px solid ${C.rowLine}`, background: offDay ? C.sundayCol : undefined }}
-      onClick={() => { if (!editing) { setVal(n ? String(n) : ""); setEditing(true); } }}
-      title={racion ? (racion.origen === "manual" ? "Editado a mano" : "Del TXT") : "Agregar"}
+      onClick={() => { if (onSave && !editing) { setVal(n ? String(n) : ""); setEditing(true); } }}
+      title={racion ? (racion.origen === "manual" ? "Editado a mano" : "Del TXT") : onSave ? "Agregar" : undefined}
     >
       {editing ? (
         <input
@@ -355,10 +360,10 @@ function EditableCell({ racion, offDay, onSave }: { racion?: Racion; offDay: boo
 // ─── Settlement summary + config ────────────────────────────────────────────
 
 function Resumen({
-  periodo, cobrables, lideres, productos, config, liq, reload, onConfigSaved,
+  periodo, cobrables, lideres, productos, config, liq, reload, canEdit, onConfigSaved,
 }: {
   periodo: string; cobrables: number; lideres: number; productos: Producto[]; config: GrundfosConfig;
-  liq: ReturnType<typeof liquidacion>; reload: () => void; onConfigSaved: (c: GrundfosConfig) => void;
+  liq: ReturnType<typeof liquidacion>; reload: () => void; canEdit: boolean; onConfigSaved: (c: GrundfosConfig) => void;
 }) {
   const [editCfg, setEditCfg] = useState(false);
   const [cfg, setCfg] = useState({ precio: String(config.precio_almuerzo), desc: String(config.valor_descuento), igv: String(config.igv_pct) });
@@ -388,12 +393,14 @@ function Resumen({
     <Card className="p-5">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="m-0 text-[20px] font-normal" style={serif}>Resumen de liquidación</h2>
-        <button type="button" onClick={() => setEditCfg((v) => !v)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: C.mutedStrong }}>
-          <Settings2 className="h-4 w-4" /> Configuración
-        </button>
+        {canEdit && (
+          <button type="button" onClick={() => setEditCfg((v) => !v)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: C.mutedStrong }}>
+            <Settings2 className="h-4 w-4" /> Configuración
+          </button>
+        )}
       </div>
 
-      {editCfg && (
+      {canEdit && editCfg && (
         <div className="mb-3 grid gap-2 rounded-xl p-3 sm:grid-cols-3" style={{ background: C.headBg }}>
           <label className="flex flex-col gap-1"><span className={labelCls}>Precio almuerzo (sin IGV)</span>
             <input className={inputCls} inputMode="decimal" value={cfg.precio} onChange={(e) => setCfg({ ...cfg, precio: e.target.value })} /></label>
@@ -408,14 +415,14 @@ function Resumen({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-      <div>
+      <div className={`grid gap-6 ${canEdit ? "lg:grid-cols-2" : ""}`}>
+      {canEdit && <div>
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h3 className={`m-0 ${labelCls}`}>Productos manuales</h3>
           <Link href={`/grundfos/productos?periodo=${periodo}`} className="text-[12px] font-semibold" style={{ color: C.accent }}>Abrir pantalla</Link>
         </div>
         <ProductosEditor periodo={periodo} productos={productos} onChanged={reload} />
-      </div>
+      </div>}
       <div className="text-[14px]">
         {line(<>Almuerzos (GPE + Externo): {cobrables} × {money(config.precio_almuerzo)}</>, money(liq.almuerzosMonto))}
         {productos.map((p) => (
