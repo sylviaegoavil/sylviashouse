@@ -12,6 +12,12 @@ interface ClientStats {
   workers: number;
 }
 
+/** GRUNDFOS card: active people of its padrón, by group. */
+interface GrundfosStats {
+  activos: number;
+  porGrupo: { gpe: number; externo: number; lider: number };
+}
+
 /** Full name exactly as in the profile (no truncation); no name → by role ("admin") or generic. */
 function greetingName(fullName: string | null | undefined, role: string): string | null {
   const name = (fullName ?? "").trim().replace(/\s+/g, " ");
@@ -30,6 +36,7 @@ export default function SelectClientPage() {
   const router = useRouter();
   const { profile, clients, selectClient, loading } = useAuth();
   const [stats, setStats] = useState<Record<string, ClientStats> | null>(null);
+  const [gfStats, setGfStats] = useState<GrundfosStats | null>(null);
   const [selecting, setSelecting] = useState<string | null>(null);
   const [lastId, setLastId] = useState<string | null>(null);
 
@@ -51,6 +58,13 @@ export default function SelectClientPage() {
       fetch("/api/admin/clients/stats")
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => setStats(d))
+        .catch(() => {});
+    }
+    // GRUNDFOS's tables are admin-only (same rule as its section).
+    if (profile.role !== "readonly" && activeClients.some((c) => sectionForClient(c) === "grundfos")) {
+      fetch("/api/grundfos/resumen")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => setGfStats(d))
         .catch(() => {});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,9 +146,19 @@ export default function SelectClientPage() {
               <div className="flex items-end justify-between gap-3">
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" style={{ color: C.muted }}>
                   {isGrundfos ? (
-                    <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: C.warnBg, color: C.warn }}>
-                      Sección en construcción
-                    </span>
+                    gfStats ? (
+                      <>
+                        <span>
+                          <span className="font-semibold" style={{ color: C.ink }}>{gfStats.activos}</span>{" "}
+                          {gfStats.activos === 1 ? "persona activa" : "personas activas"}
+                        </span>
+                        <span>
+                          GPE <span className="font-semibold" style={{ color: C.ink }}>{gfStats.porGrupo.gpe}</span>
+                          {" · "}Externo <span className="font-semibold" style={{ color: C.ink }}>{gfStats.porGrupo.externo}</span>
+                          {" · "}Líderes <span className="font-semibold" style={{ color: C.ink }}>{gfStats.porGrupo.lider}</span>
+                        </span>
+                      </>
+                    ) : null
                   ) : s ? (
                     <>
                       <span>
