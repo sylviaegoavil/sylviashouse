@@ -939,3 +939,6 @@ export async function generateExcelPatio(input: ExcelInput): Promise<Buffer> {
   const buffer = await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }
+
+// Shared with the GRUNDFOS export (same visual family); ILM behavior unchanged.
+export { COLORS as EXCEL_COLORS, fill as excelFill };

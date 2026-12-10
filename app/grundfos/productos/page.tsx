@@ -9,8 +9,9 @@ import {
   type GrundfosConfig, type Persona, type Producto, type Racion,
   almuerzosCobrables, currentPeriodo, isValidPeriodo, liquidacion, money, periodoLabel, periodoRangeLabel,
 } from "@/lib/grundfos/core";
-import { PageShell, PageHeader, Card, PeriodSelect, BlockingError, api, btnGhost, serif } from "@/components/grundfos/ui";
+import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif } from "@/components/grundfos/ui";
 import { ProductosEditor } from "@/components/grundfos/ProductosEditor";
+import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface GrillaData {
   periodo: string;
@@ -43,11 +44,12 @@ function Productos() {
   const data = loaded && loaded.periodo === periodo ? loaded : null;
   const [error, setError] = useState<LoadError | null>(null);
 
-  const load = useCallback(() => {
-    api<GrillaData>(`/api/grundfos/grilla?periodo=${periodo}`)
+  const load = useCallback(
+    () => api<GrillaData>(`/api/grundfos/grilla?periodo=${periodo}`)
       .then((d) => { setData(d); setError(null); })
-      .catch((e) => setError(e));
-  }, [periodo]);
+      .catch((e) => setError(e)),
+    [periodo],
+  );
   useEffect(() => { load(); }, [load]);
 
   if (error) return <BlockingError error={error} />;
@@ -68,7 +70,7 @@ function Productos() {
         subtitle={<>Productos del periodo <strong>{periodoLabel(periodo)}</strong> ({periodoRangeLabel(periodo)}), ej. canasta de frutas. Se suman a la liquidación.</>}
         actions={
           <>
-            <PeriodSelect value={periodo} onChange={(p) => router.replace(`/grundfos/productos?periodo=${p}`)} />
+            <PeriodNav periodo={periodo} onChange={(p) => router.replace(`/grundfos/productos?periodo=${p}`)} onRefresh={load} onDeleted={load} />
             <Link href={`/grundfos/grilla?periodo=${periodo}`} className={btnGhost}><LayoutGrid className="h-4 w-4" /> Grilla</Link>
           </>
         }

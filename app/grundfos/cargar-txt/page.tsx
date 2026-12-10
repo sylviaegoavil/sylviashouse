@@ -13,9 +13,10 @@ import {
 import type { NoReconocido, Asignacion } from "@/lib/grundfos/carga";
 import { FileUploader } from "@/components/FileUploader";
 import {
-  PageShell, PageHeader, Card, StatCard, PeriodSelect, BlockingError, api, btnGhost, btnPrimary,
+  PageShell, PageHeader, Card, StatCard, BlockingError, api, btnGhost, btnPrimary,
   inputCls, labelCls, mono, serif, GRUPO_COLORS,
 } from "@/components/grundfos/ui";
+import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface Preview {
   periodo: string;
@@ -139,7 +140,7 @@ function CargarTxt() {
         subtitle={<>Chat de WhatsApp del periodo <strong>{periodoLabel(periodo)}</strong> ({periodoRangeLabel(periodo)}).</>}
         actions={
           <>
-            <PeriodSelect value={periodo} onChange={setPeriodo} />
+            <PeriodNav periodo={periodo} onChange={setPeriodo} />
             <Link href={`/grundfos/grilla?periodo=${periodo}`} className={btnGhost}>Ver grilla</Link>
           </>
         }
