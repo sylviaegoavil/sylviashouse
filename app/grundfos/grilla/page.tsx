@@ -254,9 +254,9 @@ function GrillaBody({
                               onSave={(n) => setCell(p, d, n)}
                             />
                           ))}
-                          <td className="px-2 text-right text-[13px] font-bold group-hover/row:!bg-[#FDF7F1]" style={totB}>{t || ""}</td>
-                          <td className="px-2 text-right group-hover/row:!bg-[#FDF7F1]" style={{ ...cellB, fontVariantNumeric: "tabular-nums", color: C.mutedStrong }}>
-                            {t && !isLider ? money(descuento(t)) : ""}
+                          <td className="px-2 text-right text-[13px] font-bold group-hover/row:!bg-[#FDF7F1]" style={{ ...totB, color: t ? undefined : C.faint }}>{t}</td>
+                          <td className="px-2 text-right group-hover/row:!bg-[#FDF7F1]" style={{ ...cellB, fontVariantNumeric: "tabular-nums", color: t ? C.mutedStrong : C.faint }}>
+                            {isLider ? "—" : money(descuento(t))}
                           </td>
                         </tr>
                       );
