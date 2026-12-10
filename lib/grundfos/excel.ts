@@ -85,12 +85,13 @@ function brandHeader(
   wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet,
   o: { logoCol: number; titleFrom: number; titleTo: number; rightFrom: number; rightTo: number; indent: number; title: string; period: string; sub: string; subRight: string },
 ) {
-  [8, 38, 14, 6, 8].forEach((h, i) => { ws.getRow(i + 1).height = h; });
+  // Same proportions as the ILM header: the logo fills rows 1–4 (≈100px).
+  [8, 54, 22, 6, 10].forEach((h, i) => { ws.getRow(i + 1).height = h; });
   try {
     const id = wb.addImage({ base64: EXCEL_LOGO_PNG_BASE64, extension: "png" });
-    const h = 46;
+    const h = 100;
     ws.addImage(id, {
-      tl: { col: o.logoCol - 1 + 0.1, row: 1.05 },
+      tl: { col: o.logoCol - 1 + 0.15, row: 0.2 },
       ext: { width: Math.round((h * EXCEL_LOGO_SIZE.width) / EXCEL_LOGO_SIZE.height), height: h },
       editAs: "oneCell",
     });
@@ -300,7 +301,7 @@ export async function generateGrundfosExcel(input: GrundfosExcelInput): Promise<
   const wr = wb.addWorksheet("Resumen", { properties: { tabColor: { argb: K.brown2 } } });
   [2, 42, 14, 18, 20, 2].forEach((w, i) => { wr.getColumn(i + 1).width = w; });
   brandHeader(wb, wr, {
-    logoCol: 2, titleFrom: 2, titleTo: 3, rightFrom: 4, rightTo: 5, indent: 8,
+    logoCol: 2, titleFrom: 2, titleTo: 3, rightFrom: 4, rightTo: 5, indent: 13,
     title: "Resumen de raciones · Grundfos", period: periodLabel, sub: clientLine, subRight: "Montos en soles (S/)",
   });
   wr.getRow(6).height = 10;

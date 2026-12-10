@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Download, Loader2, Plus, Search, Settings2, Upload, Users, X } from "lucide-react";
+import { Download, Loader2, Plus, Search, Settings2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { C } from "@/lib/design-tokens";
 import {
@@ -12,11 +12,12 @@ import {
   periodDates, periodoLabel, periodoRangeLabel, round2, weekday,
 } from "@/lib/grundfos/core";
 import {
-  PageShell, PageHeader, Card, StatCard, PeriodSelect, BlockingError, api, btnGhost, btnPrimary,
+  PageShell, PageHeader, Card, StatCard, BlockingError, api, btnGhost, btnPrimary,
   inputCls, labelCls, mono, serif, GRUPO_COLORS,
 } from "@/components/grundfos/ui";
 import { PersonaDialog } from "@/components/grundfos/PersonaDialog";
 import { ProductosEditor } from "@/components/grundfos/ProductosEditor";
+import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface GrillaData {
   periodo: string;
@@ -51,11 +52,12 @@ function Grilla() {
   const [search, setSearch] = useState("");
   const [editingPersona, setEditingPersona] = useState<Persona | "new" | null>(null);
 
-  const load = useCallback(() => {
-    api<GrillaData>(`/api/grundfos/grilla?periodo=${periodo}`)
+  const load = useCallback(
+    () => api<GrillaData>(`/api/grundfos/grilla?periodo=${periodo}`)
       .then((d) => { setData(d); setError(null); })
-      .catch((e) => setError(e));
-  }, [periodo]);
+      .catch((e) => setError(e)),
+    [periodo],
+  );
   useEffect(() => { load(); }, [load]);
 
   const setPeriodo = (p: string) => router.replace(`/grundfos/grilla?periodo=${p}`);
@@ -69,9 +71,8 @@ function Grilla() {
         subtitle={<>Liquidación <strong>{periodoLabel(periodo)}</strong> · del {periodoRangeLabel(periodo).replace(" – ", " al ")}</>}
         actions={
           <>
-            <PeriodSelect value={periodo} onChange={setPeriodo} />
+            <PeriodNav periodo={periodo} onChange={setPeriodo} onRefresh={load} onDeleted={load} />
             <a href={`/api/grundfos/excel?periodo=${periodo}`} download className={btnGhost}><Download className="h-4 w-4" /> Descargar Excel</a>
-            <Link href={`/grundfos/cargar-txt?periodo=${periodo}`} className={btnGhost}><Upload className="h-4 w-4" /> Cargar TXT</Link>
             <Link href="/grundfos/padron" className={btnGhost}><Users className="h-4 w-4" /> Padrón</Link>
           </>
         }
