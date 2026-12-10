@@ -33,24 +33,33 @@ export function planCarga(parsed: ParseOutput, periodo: string, idToPersona: Map
   let pedidosEnPeriodo = 0, racionesEnPeriodo = 0, fueraDePeriodo = 0, sinEncabezado = 0;
   const diasSin = new Set<string>();
 
+  // 1 ration per sender and day (2 with "invitado"): follow-up messages of the
+  // same sender that day ("elvin", a poll answer, a correction) add nothing.
+  // Two identifiers of the same person (e.g. two phones) still add up.
+  const perSenderDay = new Map<string, number>(); // `${idKey}|${fecha}` → cantidad
   for (const p of parsed.pedidos) {
     if (!inPeriod(p.fecha, periodo)) { fueraDePeriodo++; continue; }
     pedidosEnPeriodo++;
-    racionesEnPeriodo += p.cantidad;
     if (p.sinEncabezado) { sinEncabezado++; diasSin.add(p.fecha); }
 
     const key = idKey(p.id);
+    const sdKey = `${key}|${p.fecha}`;
+    const before = perSenderDay.get(sdKey) ?? 0;
+    const add = Math.max(0, p.cantidad - before); // only what raises the day's max
+    perSenderDay.set(sdKey, before + add);
+    racionesEnPeriodo += add;
+
     const personaId = idToPersona.get(key);
     if (personaId) {
       const byDay = raciones.get(personaId) ?? new Map<string, number>();
-      byDay.set(p.fecha, (byDay.get(p.fecha) ?? 0) + p.cantidad);
+      byDay.set(p.fecha, (byDay.get(p.fecha) ?? 0) + add);
       raciones.set(personaId, byDay);
     } else {
       const u = unknown.get(key) ?? {
         key, tipo: p.id.tipo, valor: p.id.valor, sender: p.sender, pedidos: 0, raciones: 0, ejemplos: [],
       };
       u.pedidos++;
-      u.raciones += p.cantidad;
+      u.raciones += add;
       if (u.ejemplos.length < 4) u.ejemplos.push({ fecha: p.fecha, text: p.text });
       unknown.set(key, u);
     }

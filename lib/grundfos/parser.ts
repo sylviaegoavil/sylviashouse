@@ -2,16 +2,24 @@
  * GRUNDFOS — WhatsApp chat parser (one TXT per settlement period).
  *
  * Rules (validated with the client):
- * - Service day = "ALMUERZO dd/mm" header posted by Sylvia Egoavil Maldonado.
+ * - Service day = "ALMUERZO dd/mm" header posted by Sylvia Egoavil Maldonado
+ *   ("You" when the chat is exported from her phone).
  *   Messages starting with "ALMUERZO" from anyone else are ORDERS, not headers.
+ * - A message = its "[fecha, hora] Remitente:" line plus every following line
+ *   without that prefix; the WHOLE message is classified.
  * - Each order goes to the current service day; valid window = that day or the
  *   business day before. Outside the window (e.g. the menu was deleted, so no
  *   header) the order goes to the day of the message itself.
  * - Header dates that are mistyped (not a real day / outside the period / far
  *   from the message) are inferred from the message date.
- * - 1 ration per order, +1 when the message says "invitado".
- * - Ignored: deleted messages, "cancelar", "no trajo", thanks/feedback,
- *   "se agotó", greetings without a dish, media placeholders.
+ * - 1 ration per person and day (2 when a message says "invitado"); extra
+ *   messages of the same sender that day do not add rations (see carga.ts).
+ * - An order = a message naming a dish (from Sylvia's menus in the chat or a
+ *   list of common dishes) or saying "menú" / "dieta" / "asistencia"…, even if
+ *   it starts with a greeting or ends with "gracias".
+ * - Ignored: deleted messages, feedback ("muy rico"), "se agotó", media, and
+ *   greetings/comments without any dish. "cancelar" / "no considerar" / "no
+ *   llegó" also withdraw that sender's order for that day.
  * - Senders are returned as identifiers (phone / handle); mapping them to
  *   people (and listing unknown ones) happens on the server.
  *
@@ -19,7 +27,7 @@
  */
 
 import {
-  type Identificador, senderIdentifier, isValidDate, isoOf, isBusinessDay, prevBusinessDay,
+  type Identificador, senderIdentifier, idKey, isValidDate, isoOf, isBusinessDay, prevBusinessDay,
   nextBusinessDay, addDays, parseISO,
 } from "./core";
 
@@ -144,24 +152,81 @@ function core(s: string): string {
 }
 
 export function isSylvia(sender: string): boolean {
-  const s = plain(sender);
+  const s = plain(sender).trim();
+  // "You"/"Tú"/"Yo": the chat was exported from Sylvia's own phone.
+  if (/^(you|tu|yo)$/.test(s)) return true;
   return s.includes("sylvia") || s.includes("concesionario") || s.includes("consecionario");
 }
 
 const DELETED = /(this message was deleted|you deleted this message|se elimino este mensaje|eliminaste este mensaje|mensaje eliminado)/;
 const MEDIA = /^<?\s*(media omitted|multimedia omitido|imagen omitida|image omitted|sticker omitted|sticker omitido|audio omitted|audio omitido|video omitted|video omitido|gif omitted|gif omitido|documento omitido|document omitted)\s*>?$/;
-const CANCEL = /\bcancel(ar|o|a|en|ado|ada|ame)?\b/;
+const CANCEL = /\b(cancel(ar|o|a|en|ado|ada|ame)?|no (me |lo |la )?consider[ea]n?r?|ya no (quiero|voy|vengo|almuerzo))\b/;
 const NO_TRAJO = /\bno (me |le |nos )?(trajo|trajeron|llego|llegaron)\b/;
 const AGOTO = /\bse agot(o|aron)\b/;
-const FEEDBACK = /\b(delicios[oa]s?|muy ric[oa]s?|riquisim[oa]s?|le gusto|les gusto|me gusto|estuvo (muy )?(buen|ric|delicios)\w*)\b/;
-const THANKS = /\b(gracias|muchas gracias|mil gracias|agradezco|agradecid[oa])\b/;
-const ORDERISH = /\b(almuerzo|almuerzos|menu|plato|opcion|segundo|entrada|dieta|separa|separar|reserva|reservar|quiero|pedido|para mi|me apunto|apuntame|anota|anotame|uno|una|1|2)\b/;
-const GREETING_WORDS =
-  /\b(hola|holas|buenos|buenas|buen|dias|dia|tardes|tarde|noches|saludos|estimad[oa]s?|sra|senora|senor|sr|sylvia|por favor|porfa|porfavor|ok|okey|okay|listo|si|gracias|bendiciones|feliz|igualmente)\b/g;
+const FEEDBACK = /\b(delicios[oa]s?|deli todo|muy ric[oa]s?|riquisim[oa]s?|le gusto|les gusto|me gusto|(estuvo|estaba) (muy )?(buen|ric|delicios)\w*)\b/;
+/** Words that make a message an order even without a dish name. */
+const ORDER_WORDS = /\b(menu|dieta|almuerzo|almuerzos|asistencia|considera|considerar|considere|anota|anotame|anotar|apunta|apuntame|me apunto|invitad[oa]s?|separa|separame|reserva|reservame|uno|una|opcion|plato|segundo|quiero|pedido|para mi)\b/;
 const INVITADO = /\binvitad[oa]s?\b/;
 
-/** Why a client message is not an order (or null when it is one). */
-export function ignoreReason(body: string): string | null {
+/**
+ * Common dishes / components (accent-free, lowercase). The menus Sylvia posts in
+ * the chat are added on top of this list (see menuVocabulary), so new dishes are
+ * recognized too.
+ */
+const FOOD = new Set(`
+sopa sopas crema cremas chupe caldo menestron shambar ensalada ensaladas causa papa papas rellena relleno
+tequenos tekenos tequeno alitas alita pollo carne res cerdo chancho pescado pescados trucha seco lomo arroz
+chaufa tallarin tallarines fideos frejol frejoles lenteja lentejas pallares payares alberjita arverjita garbanzo
+estofado adobo aji carapulcra escabeche picante saltado ceviche chicharron olluco guiso caucau pure camote
+milanesa filete pechuga pierna entrepierna pecho asado sudado sancochado sancochada plancha vapor grill gril
+broaster apanado apanada chiclayana chorrillana norteno nortena tortilla quinua locro pachamanca rocoto
+chanfainita tamal humita salchipapa hamburguesa sanguche tacu tacutacu cabrito cordero pavo higado molleja
+mondonguito patita sangrecita cebiche tiradito jalea chicken pasta lasagna lasana pizza
+`.trim().split(/\s+/));
+
+/** Words of a menu that never identify a dish on their own. */
+const MENU_STOP = new Set(`
+entrada entradas plato platos fondo fondos refresco refrescos postre postres dieta almuerzo almuerzos
+para con sin los las del una uno estimados manana hoy menu
+`.trim().split(/\s+/));
+
+function tokens(s: string): string[] {
+  return core(s).split(" ").filter((w) => w.length >= 3);
+}
+
+/** Dish words taken from the menus Sylvia posted (header + DIETA messages). */
+export function menuVocabulary(menus: string[]): Set<string> {
+  const v = new Set<string>();
+  for (const m of menus) for (const w of tokens(m)) if (w.length >= 4 && !MENU_STOP.has(w)) v.add(w);
+  return v;
+}
+
+/** Whether the text names a dish (common dishes + the chat's menus). */
+export function hasDish(body: string, vocab: Set<string> = new Set()): boolean {
+  return tokens(body).some((w) => FOOD.has(w) || vocab.has(w));
+}
+
+/** Whether the whole message names a dish or reads as an order ("menú", "dieta", …). */
+export function hasOrder(body: string, vocab: Set<string> = new Set()): boolean {
+  return ORDER_WORDS.test(core(body)) || hasDish(body, vocab);
+}
+
+const GREETING_WORDS =
+  /\b(hola|holas|buenos|buenas|buen|buendia|dias|dia|tardes|tarde|noches|saludos|estimad[oa]s?|sra|srta|senora|senorita|senor|sr|sylvia|silvia|por|favor|porfa|porfavor|ok|okey|okay|listo|si|gracias|muchas|mil|bendiciones|feliz|igualmente|atte)\b/g;
+
+/** Something besides greetings / thanks (e.g. a name answering a roll call). */
+function hasWordsBeyondGreeting(body: string): boolean {
+  return core(body).replace(GREETING_WORDS, " ").replace(/[^a-z0-9ñ]/g, "").length >= 2;
+}
+
+const SIN_PLATO = "saludo / comentario sin plato";
+
+/**
+ * Why a client message is not an order (or null when it is one). Classifies the
+ * WHOLE message (every line): a greeting or a "gracias" around a dish is still an
+ * order; only a message without any dish / order word is a greeting/comment.
+ */
+export function ignoreReason(body: string, vocab: Set<string> = new Set()): string | null {
   const p = plain(body).trim();
   if (!p) return "vacío";
   if (DELETED.test(p)) return "mensaje eliminado";
@@ -170,11 +235,12 @@ export function ignoreReason(body: string): string | null {
   if (NO_TRAJO.test(p)) return "no trajo";
   if (AGOTO.test(p)) return "se agotó";
   if (FEEDBACK.test(p)) return "agradecimiento / comentario";
-  if (THANKS.test(p) && !ORDERISH.test(core(body))) return "agradecimiento / comentario";
-  const leftover = core(body).replace(GREETING_WORDS, " ").replace(/\s+/g, " ").trim();
-  if (leftover.replace(/[^a-z0-9ñ]/g, "").length < 2) return "saludo sin plato";
+  if (!hasOrder(body, vocab)) return SIN_PLATO;
   return null;
 }
+
+/** Cancellation-type reasons: they withdraw the sender's order for that day. */
+export const WITHDRAWS = new Set(["cancelación", "no trajo"]);
 
 // ─── Headers ─────────────────────────────────────────────────────────────────
 
@@ -227,6 +293,19 @@ export function parseGrundfosTxt(content: string): ParseOutput {
   const pedidos: ParsedPedido[] = [];
   const ignored: IgnoredMsg[] = [];
   let service: string | null = null;
+  let rollCall = false;
+  // sender identifier + service day withdrawn by "cancelar" / "no llegó"
+  const withdrawn = new Set<string>();
+  const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " / ").replace(/\s+/g, " ").trim();
+
+  // Dishes of every menu Sylvia posted (header and DIETA messages), so a client
+  // message naming one of them is recognized as an order.
+  const vocab = menuVocabulary(
+    messages
+      .filter((m) => isSylvia(m.sender))
+      .map((m) => m.body)
+      .filter((b) => { const p = plain(b); return HEADER_START.test(p) || /^\s*dieta\b/.test(p) || /\bfondo\b/.test(p); }),
+  );
 
   for (const msg of messages) {
     const firstLine = msg.body.split("\n")[0].slice(0, 120);
@@ -235,15 +314,12 @@ export function parseGrundfosTxt(content: string): ParseOutput {
       const h = headerDay(msg.body, msg.date, msg.time);
       if (h) {
         service = h.fecha;
+        // "ALMUERZO 30/07 — se anotan los que vienen mañana": a header without
+        // a menu is a roll call, where replying with just a name is an order.
+        rollCall = !hasDish(msg.body.split("\n").slice(1).join("\n"));
         headers.push({ fecha: h.fecha, msgDate: msg.date, raw: firstLine, corrected: h.corrected });
       }
       continue; // menus, notices, etc. from Sylvia are never orders
-    }
-
-    const reason = ignoreReason(msg.body);
-    if (reason) {
-      ignored.push({ sender: msg.sender, date: msg.date, text: firstLine, reason });
-      continue;
     }
 
     // Window: the service day itself or the business day before it.
@@ -257,6 +333,19 @@ export function parseGrundfosTxt(content: string): ParseOutput {
       sinEncabezado = true;
     }
 
+    // The WHOLE message (all its lines) is classified, not only the first line.
+    let reason = ignoreReason(msg.body, vocab);
+    if (reason === SIN_PLATO && rollCall && !sinEncabezado && hasWordsBeyondGreeting(msg.body)) reason = null;
+    if (reason) {
+      ignored.push({ sender: msg.sender, date: msg.date, text: oneLine(msg.body).slice(0, 200), reason });
+      if (WITHDRAWS.has(reason)) {
+        // "Ayer no llegó…" refers to the previous business day, not the current menu.
+        const day = /\bayer\b/.test(plain(msg.body)) ? prevBusinessDay(msg.date) : fecha;
+        withdrawn.add(`${idKey(senderIdentifier(msg.sender))}|${day}`);
+      }
+      continue;
+    }
+
     const invitado = INVITADO.test(plain(msg.body));
     pedidos.push({
       fecha,
@@ -266,10 +355,17 @@ export function parseGrundfosTxt(content: string): ParseOutput {
       id: senderIdentifier(msg.sender),
       cantidad: invitado ? 2 : 1,
       invitado,
-      text: msg.body.replace(/\s+/g, " ").slice(0, 160),
+      text: oneLine(msg.body).slice(0, 200),
       sinEncabezado,
     });
   }
 
-  return { dateOrder, messages: messages.length, headers, pedidos, ignored };
+  // A cancellation / "no llegó" withdraws that sender's order(s) for that day.
+  const kept = pedidos.filter((p) => {
+    if (!withdrawn.has(`${idKey(p.id)}|${p.fecha}`)) return true;
+    ignored.push({ sender: p.sender, date: p.msgDate, text: p.text, reason: "retirado (canceló / no llegó)" });
+    return false;
+  });
+
+  return { dateOrder, messages: messages.length, headers, pedidos: kept, ignored };
 }
