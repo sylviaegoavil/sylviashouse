@@ -9,7 +9,7 @@ import {
   type GrundfosConfig, type Persona, type Producto, type Racion,
   almuerzosCobrables, currentPeriodo, isValidPeriodo, liquidacion, money, periodoLabel, periodoRangeLabel,
 } from "@/lib/grundfos/core";
-import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif } from "@/components/grundfos/ui";
+import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif, AdminOnly } from "@/components/grundfos/ui";
 import { ProductosEditor } from "@/components/grundfos/ProductosEditor";
 import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
@@ -26,7 +26,7 @@ type LoadError = { message: string; status?: number; missingTable?: boolean };
  * GRUNDFOS "Productos manuales": the period's manual products (e.g. fruit
  * basket). Same rows (grundfos_productos) as the grilla's summary panel.
  */
-export default function GrundfosProductosPage() {
+function GrundfosProductosPageContent() {
   return (
     <Suspense fallback={null}>
       <Productos />
@@ -98,5 +98,14 @@ function Productos() {
         </div>
       )}
     </PageShell>
+  );
+}
+
+/** Admin only: "Solo lectura" sees a notice instead (the API refuses too). */
+export default function GrundfosProductosPage() {
+  return (
+    <AdminOnly>
+      <GrundfosProductosPageContent />
+    </AdminOnly>
   );
 }

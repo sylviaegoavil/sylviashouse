@@ -10,7 +10,7 @@ import {
   currentPeriodo, isValidPeriodo, money, periodoLabel, periodoRangeLabel,
 } from "@/lib/grundfos/core";
 import { type FacturaPeriodo, dashboardStats } from "@/lib/grundfos/dashboard";
-import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif } from "@/components/grundfos/ui";
+import { PageShell, PageHeader, Card, BlockingError, api, btnGhost, serif, AdminOnly } from "@/components/grundfos/ui";
 import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface GrillaData {
@@ -31,7 +31,7 @@ const td = "py-2.5 px-3";
  * (lunches × price, products × cost), subtotal, IGV and total — the same
  * settlement as the grilla and the Excel — plus the last 12 periods.
  */
-export default function GrundfosFacturacionPage() {
+function GrundfosFacturacionPageContent() {
   return (
     <Suspense fallback={null}>
       <Facturacion />
@@ -228,5 +228,14 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
       <div className="mt-1.5 text-[30px] leading-none tabular-nums" style={serif}>{value}</div>
       {hint ? <div className="mt-2 text-[13px]" style={{ color: C.muted }}>{hint}</div> : null}
     </div>
+  );
+}
+
+/** Admin only: "Solo lectura" sees a notice instead (the API refuses too). */
+export default function GrundfosFacturacionPage() {
+  return (
+    <AdminOnly>
+      <GrundfosFacturacionPageContent />
+    </AdminOnly>
   );
 }

@@ -66,6 +66,7 @@ export const GRUNDFOS_SCREENS: Record<string, string> = {
   "/dashboard": "/grundfos/dashboard",
   "/orders/manual": "/grundfos/pedidos-manuales",
   "/billing": "/grundfos/facturacion",
+  "/personal": "/grundfos/personal",
 };
 
 /** Where GRUNDFOS starts (the selector and "/grundfos" land here). */

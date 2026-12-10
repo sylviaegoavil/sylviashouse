@@ -12,8 +12,7 @@ import {
   periodRange, periodoLabel, periodoRangeLabel, round2, toISO, weekday,
 } from "@/lib/grundfos/core";
 import {
-  PageShell, PageHeader, Card, StatCard, BlockingError, api, btnGhost, btnPrimary, inputCls, labelCls, serif, GRUPO_COLORS,
-} from "@/components/grundfos/ui";
+  PageShell, PageHeader, Card, StatCard, BlockingError, api, btnGhost, btnPrimary, inputCls, labelCls, serif, GRUPO_COLORS, AdminOnly } from "@/components/grundfos/ui";
 import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface GrillaData {
@@ -43,7 +42,7 @@ function defaultFecha(periodo: string): string {
  * (grundfos_productos of the period, with optional day and note). Both feed
  * the same settlement as the grilla and the Excel.
  */
-export default function GrundfosPedidosManualesPage() {
+function GrundfosPedidosManualesPageContent() {
   return (
     <Suspense fallback={null}>
       <PedidosManuales />
@@ -432,5 +431,14 @@ function Line({ label, value, strong = false }: { label: React.ReactNode; value:
       <span style={{ color: strong ? C.ink : C.mutedStrong }}>{label}</span>
       <span className={strong ? "text-[17px] font-bold" : ""} style={{ fontVariantNumeric: "tabular-nums", color: strong ? C.accent : undefined }}>{value}</span>
     </div>
+  );
+}
+
+/** Admin only: "Solo lectura" sees a notice instead (the API refuses too). */
+export default function GrundfosPedidosManualesPage() {
+  return (
+    <AdminOnly>
+      <GrundfosPedidosManualesPageContent />
+    </AdminOnly>
   );
 }

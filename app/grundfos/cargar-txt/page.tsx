@@ -14,8 +14,7 @@ import type { NoReconocido, Asignacion } from "@/lib/grundfos/carga";
 import { FileUploader } from "@/components/FileUploader";
 import {
   PageShell, PageHeader, Card, StatCard, BlockingError, api, btnGhost, btnPrimary,
-  inputCls, labelCls, mono, serif, GRUPO_COLORS,
-} from "@/components/grundfos/ui";
+  inputCls, labelCls, mono, serif, GRUPO_COLORS, AdminOnly } from "@/components/grundfos/ui";
 import { PeriodNav } from "@/components/grundfos/PeriodNav";
 
 interface Preview {
@@ -43,7 +42,7 @@ type Choice =
   | { kind: "nueva"; nombre: string; grupo: Grupo; dni: string }
   | { kind: "omitir" };
 
-export default function GrundfosCargarTxtPage() {
+function GrundfosCargarTxtPageContent() {
   return (
     <Suspense fallback={null}>
       <CargarTxt />
@@ -340,5 +339,14 @@ function UnknownRow({
         </div>
       )}
     </div>
+  );
+}
+
+/** Admin only: "Solo lectura" sees a notice instead (the API refuses too). */
+export default function GrundfosCargarTxtPage() {
+  return (
+    <AdminOnly>
+      <GrundfosCargarTxtPageContent />
+    </AdminOnly>
   );
 }
