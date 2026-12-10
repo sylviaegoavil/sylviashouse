@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Construction } from "lucide-react";
 import { C, FONT } from "@/lib/design-tokens";
-import { titleForIlmPath } from "@/lib/client-sections";
+import { titleForIlmPath, toGrundfosPath, GRUNDFOS_BASE } from "@/lib/client-sections";
 
 /**
  * GRUNDFOS section (phase 1): same menu as ILM, every screen is a placeholder.
@@ -14,6 +14,10 @@ export default async function GrundfosPlaceholderPage({
 }) {
   const { slug } = await params;
   const ilmPath = slug && slug.length ? "/" + slug.join("/") : "/";
+  // Screens that already exist (e.g. /grundfos/groups → /grundfos/grilla).
+  const real = toGrundfosPath(ilmPath);
+  const here = ilmPath === "/" ? GRUNDFOS_BASE : GRUNDFOS_BASE + ilmPath;
+  if (real !== here) redirect(real);
   const title = titleForIlmPath(ilmPath);
   if (!title) notFound();
 

@@ -54,13 +54,30 @@ export function isGrundfosPath(pathname: string): boolean {
   return pathname === GRUNDFOS_BASE || pathname.startsWith(GRUNDFOS_BASE + "/");
 }
 
-/** "/groups" → "/grundfos/groups", "/" → "/grundfos". */
+/**
+ * GRUNDFOS screens that already exist (phase 2) and the ILM screen they stand
+ * for. Everything else under /grundfos is still a placeholder.
+ */
+export const GRUNDFOS_SCREENS: Record<string, string> = {
+  "/groups": "/grundfos/grilla",
+  "/upload": "/grundfos/cargar-txt",
+  "/workers": "/grundfos/padron",
+  "/products": "/grundfos/productos",
+};
+
+/** "/groups" → "/grundfos/grilla", "/dashboard" → "/grundfos/dashboard", "/" → "/grundfos". */
 export function toGrundfosPath(ilmPath: string): string {
-  return ilmPath === "/" ? GRUNDFOS_BASE : GRUNDFOS_BASE + ilmPath;
+  if (ilmPath === "/") return GRUNDFOS_BASE;
+  const base = Object.keys(GRUNDFOS_SCREENS).find((b) => ilmPath === b || ilmPath.startsWith(b + "/"));
+  if (base) return GRUNDFOS_SCREENS[base];
+  return GRUNDFOS_BASE + ilmPath;
 }
 
-/** "/grundfos/groups" → "/groups", "/grundfos" → "/". */
+/** "/grundfos/grilla" → "/groups", "/grundfos/dashboard" → "/dashboard", "/grundfos" → "/". */
 export function toIlmPath(grundfosPath: string): string {
+  const screen = Object.entries(GRUNDFOS_SCREENS)
+    .find(([, g]) => grundfosPath === g || grundfosPath.startsWith(g + "/"));
+  if (screen) return screen[0];
   const rest = grundfosPath.slice(GRUNDFOS_BASE.length);
   return rest === "" ? "/" : rest;
 }
