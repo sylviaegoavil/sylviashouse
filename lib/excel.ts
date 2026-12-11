@@ -7,6 +7,7 @@
 
 import ExcelJS from "exceljs";
 import { EXCEL_LOGO_PNG_BASE64, EXCEL_LOGO_SIZE } from "@/lib/excel-logo";
+import { sizeNotesToContent } from "@/lib/excel-notes";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -818,7 +819,7 @@ export async function generateExcelAPT(input: ExcelInput): Promise<Buffer> {
   buildDetailSheet(wsCenas, "CENAS", year, month, aptCenasWorkers, aptCenasOrders, adicCenas, true, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "APT CENAS"), input.adicionalNotes?.["APT CENAS"]);
 
   const buffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  return sizeNotesToContent(wb, buffer);
 }
 
 // ─── PRODUCCION WORKBOOK ──────────────────────────────────────────────────────
@@ -883,7 +884,7 @@ export async function generateExcelProduccion(input: ExcelInput): Promise<Buffer
   buildDetailSheet(wsStaff, "ALMUERZOS", year, month, staffWorkers, staffOrders, adicStaff, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "STAFF"), input.adicionalNotes?.["STAFF"]);
 
   const buffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  return sizeNotesToContent(wb, buffer);
 }
 
 // ─── PATIO WORKBOOK ───────────────────────────────────────────────────────────
@@ -937,7 +938,7 @@ export async function generateExcelPatio(input: ExcelInput): Promise<Buffer> {
   buildDetailSheet(wsCenas, "CENAS", year, month, patioCenasWorkers, patioCenasOrders, adicCenas, false, input.cellNotes, input.specialCells, brand, wb, specialPricesFor(specialOrders, "PATIO CENAS"), input.adicionalNotes?.["PATIO CENAS"]);
 
   const buffer = await wb.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  return sizeNotesToContent(wb, buffer);
 }
 
 // Shared with the GRUNDFOS export (same visual family); ILM behavior unchanged.
