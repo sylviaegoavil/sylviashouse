@@ -4,7 +4,9 @@
  * Rules (validated with the client):
  * - Service day = "ALMUERZO dd/mm" header posted by Sylvia Egoavil Maldonado
  *   ("You" when the chat is exported from her phone).
- *   Messages starting with "ALMUERZO" from anyone else are ORDERS, not headers.
+ *   Messages starting with "ALMUERZO" from anyone else are ORDERS; when they
+ *   carry a date ("Almuerzo 26/11", a "menú único" day without Sylvia's header)
+ *   they also set that service day for the following orders.
  * - A message = its "[fecha, hora] Remitente:" line plus every following line
  *   without that prefix; the WHOLE message is classified.
  * - Each order goes to the current service day; valid window = that day or the
@@ -347,6 +349,17 @@ export function parseGrundfosTxt(content: string): ParseOutput {
         headers.push({ fecha: h.fecha, msgDate: msg.date, raw: firstLine, corrected: h.corrected });
       }
       continue; // menus, notices, etc. from Sylvia are never orders
+    }
+
+    // A client order opening with "Almuerzo dd/mm" (e.g. a "menú único" day Sylvia
+    // announced without posting a header) sets that service day for the orders
+    // that follow, until the next header. Only a well-typed date (not inferred),
+    // not earlier than the message, counts; the message itself is still an order.
+    const clientDay = headerDay(msg.body, msg.date, msg.time);
+    if (clientDay && !clientDay.corrected && clientDay.fecha >= msg.date && clientDay.fecha !== service) {
+      service = clientDay.fecha;
+      rollCall = false;
+      headers.push({ fecha: clientDay.fecha, msgDate: msg.date, raw: firstLine, corrected: false });
     }
 
     // Window: the service day itself or the business day before it.
