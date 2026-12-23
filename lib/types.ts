@@ -158,6 +158,8 @@ export interface ParsePreviewResult {
     matchedCount: number;
     unmatchedCount: number;
     adicionalesTotal: number;
+  /** Adicionales of already billed months (before ADICIONALES_DESDE): not shown, never saved. */
+  adicionalesOmitidos?: number;
     newWorkersCount: number;
     errorsCount: number;
     duplicatesCount: number;
@@ -180,7 +182,7 @@ export interface ProcessOrdersRequest {
   confirmedOrders: ConfirmedOrder[];
   newWorkers: DetectedNewWorker[];
   adicionales: Record<string, number>;
-  /** PRODUCCIÓN only: one entry per adicional unit, persisted as orders(is_additional=true, worker_id=null). */
+  /** One entry per adicional unit (every group), persisted as orders(is_additional=true, worker_id=null). */
   confirmedAdicionales?: ConfirmedAdicional[];
   replaceDuplicates: boolean;
 }

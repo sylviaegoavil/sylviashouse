@@ -10,6 +10,7 @@ import { NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import { parseWhatsAppTxt } from "@/lib/parser";
 import { matchWorkers } from "@/lib/matcher";
+import { adicionalesAbiertos } from "@/lib/adicional-notes";
 import type {
   Worker,
   Group,
@@ -114,6 +115,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Billed months (before ADICIONALES_DESDE) keep their adicionales as they are:
+    // the ones of those days are left out of the preview and are never saved.
+    let adicionalesOmitidos = 0;
+    for (const date of Object.keys(adicionalesAgg)) {
+      if (!adicionalesAbiertos(date)) {
+        adicionalesOmitidos += adicionalesAgg[date];
+        delete adicionalesAgg[date];
+      }
+    }
+    const adicionalesDetailedOpen = adicionalesDetailed.filter((r) => adicionalesAbiertos(r.date));
+
     // Check for duplicates (existing orders for same worker+date+group)
     const duplicates: DuplicateInfo[] = [];
     if (matched.length > 0) {
@@ -198,7 +210,7 @@ export async function POST(request: NextRequest) {
       unmatched,
       newWorkers: trulyNewWorkers,
       adicionales: adicionalesAgg,
-      adicionalesDetailed,
+      adicionalesDetailed: adicionalesDetailedOpen,
       errors: parseResult.errors,
       duplicates,
       repeated,
@@ -207,6 +219,7 @@ export async function POST(request: NextRequest) {
         matchedCount: matched.length,
         unmatchedCount: unmatched.length,
         adicionalesTotal,
+        adicionalesOmitidos,
         newWorkersCount: trulyNewWorkers.length,
         errorsCount: parseResult.errors.length,
         duplicatesCount: duplicates.length,

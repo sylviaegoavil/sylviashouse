@@ -225,6 +225,22 @@ export default function GroupDetailPage() {
     }
   }
 
+  async function handleSaveAdicionalComment(orderId: string, comment: string): Promise<boolean> {
+    const res = await fetch(`/api/orders/${orderId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ comment }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(data.error ?? "Error al guardar el comentario");
+      return false;
+    }
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, notes: data.notes ?? null } : o)));
+    toast.success(comment ? "Comentario guardado" : "Comentario eliminado");
+    return true;
+  }
+
   async function openDeleteModal() {
     const [year, monthNum] = month.split("-").map(Number);
     setShowDeleteModal(true);
@@ -438,6 +454,7 @@ export default function GroupDetailPage() {
         isSuperAdmin={isSuperAdmin}
         onDeleteDay={(day, count, dateStr) => setDeleteDayTarget({ day, count, dateStr })}
         onDeleteOrder={(id, workerName, dateStr) => setDeleteOrderTarget({ id, workerName, dateStr })}
+        onSaveAdicionalComment={canMarkNoOrder ? handleSaveAdicionalComment : undefined}
       />
 
       {/* Delete confirmation modal */}

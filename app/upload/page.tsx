@@ -7,6 +7,7 @@ import { FileUploader } from "@/components/FileUploader";
 import Link from "next/link";
 import { groupColor } from "@/lib/design-tokens";
 import { isSameLocalDay } from "@/lib/utils";
+import { adicionalText } from "@/lib/adicional-notes";
 import { UploadModeSelector } from "@/components/UploadModeSelector";
 import { ParsePreview, countDroppedByDiscardedRepeated } from "@/components/ParsePreview";
 import { DuplicateWarning } from "@/components/DuplicateWarning";
@@ -195,26 +196,23 @@ export default function UploadPage() {
           adicionales[m.parsedOrder.date] = (adicionales[m.parsedOrder.date] || 0) + 1;
         }
 
-        // PRODUCCIÓN only: persist adicionales as orders (one row per unit).
-        // Other groups keep registering adicionales by hand to avoid double counting.
-        let confirmedAdicionales: ConfirmedAdicional[] | undefined;
-        if (/PRODUCC/i.test(preview.groupName)) {
-          confirmedAdicionales = [];
-          (preview.adicionalesDetailed ?? []).forEach((rec, i) => {
-            const note = adicionalNotes[`a:${i}`]?.trim() || null;
-            for (let k = 0; k < rec.count; k++) {
-              confirmedAdicionales!.push({ date: rec.date, rawText: rec.rawText, note });
-            }
-          });
-          for (const idx of markedAsAdicional) {
-            const m = preview.matched[idx];
-            if (!m) continue;
-            confirmedAdicionales.push({
-              date: m.parsedOrder.date,
-              rawText: m.parsedOrder.rawText,
-              note: adicionalNotes[`m:${idx}`]?.trim() || null,
-            });
+        // Every group: persist adicionales as orders (one row per unit), each with the
+        // original TXT text ("Elvis Camargo/76623835/adicional") as its comment.
+        const confirmedAdicionales: ConfirmedAdicional[] = [];
+        (preview.adicionalesDetailed ?? []).forEach((rec, i) => {
+          const note = adicionalNotes[`a:${i}`]?.trim() || null;
+          for (let k = 0; k < rec.count; k++) {
+            confirmedAdicionales.push({ date: rec.date, rawText: adicionalText(rec.rawText), note });
           }
+        });
+        for (const idx of markedAsAdicional) {
+          const m = preview.matched[idx];
+          if (!m) continue;
+          confirmedAdicionales.push({
+            date: m.parsedOrder.date,
+            rawText: adicionalText(m.parsedOrder.rawText),
+            note: adicionalNotes[`m:${idx}`]?.trim() || null,
+          });
         }
 
         const manualOrders: ConfirmedOrder[] = Array.from(manualAssignments.entries()).map(
@@ -263,11 +261,10 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
     [preview, manualAssignments, discardedRepeated, markedAsAdicional, adicionalNotes]
   );
 
-  // PRODUCCIÓN: adicionales that will be saved (auto-detected units + marked from Emparejados)
-  const adicionalesToSave =
-    preview && /PRODUCC/i.test(preview.groupName)
-      ? (preview.adicionalesDetailed ?? []).reduce((s, r) => s + r.count, 0) + markedAsAdicional.size
-      : 0;
+  // Adicionales that will be saved (auto-detected units + marked from Emparejados)
+  const adicionalesToSave = preview
+    ? (preview.adicionalesDetailed ?? []).reduce((s, r) => s + r.count, 0) + markedAsAdicional.size
+    : 0;
 
   // Orders that will be saved: a discarded repeated group of N drops N - 1 (keeps 1).
   const ordersToSaveCount = preview
@@ -541,7 +538,7 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
             </Button>
             <Button
               onClick={handleConfirmSave}
-              disabled={saving || ordersToSaveCount === 0}
+              disabled={saving || ordersToSaveCount + adicionalesToSave === 0}
               size="lg"
             >
               {saving ? (
@@ -553,7 +550,7 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
                 <>
                   <CheckCircle className="mr-2 h-4 w-4" />
                   Confirmar y guardar ({ordersToSaveCount} pedidos
-                  {adicionalesToSave > 0 ? ` + ${adicionalesToSave} adicionales` : ""})
+                  {adicionalesToSave > 0 ? ` + ${adicionalesToSave} adicional${adicionalesToSave !== 1 ? "es" : ""}` : ""})
                 </>
               )}
             </Button>

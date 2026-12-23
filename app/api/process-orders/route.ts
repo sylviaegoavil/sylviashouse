@@ -7,6 +7,7 @@
 
 import { NextRequest } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
+import { adicionalesAbiertos, composeAdicionalNotes, splitAdicionalNotes } from "@/lib/adicional-notes";
 import type {
   ProcessOrdersRequest,
   ProcessOrdersResult,
@@ -122,19 +123,39 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // ── 3. Save adicionales (PRODUCCIÓN) as orders: worker_id = null, is_additional = true ──
+    // ── 3. Save adicionales (every group) as orders: worker_id = null, is_additional = true ──
     // TXT-origin rows use source='whatsapp'; manual ones ('manual') are never touched.
     // Re-uploading replaces the TXT adicionales of every date covered by this upload.
     let adicionalesCreated = 0;
     if (confirmedAdicionales) {
+      // Billed months (before ADICIONALES_DESDE) are never touched: their TXT
+      // adicionales are neither removed nor added, whatever the upload contains.
       const adicDates = [
         ...new Set([
           ...confirmedOrders.map((o) => o.date),
           ...confirmedAdicionales.map((a) => a.date),
         ]),
-      ];
+      ].filter(adicionalesAbiertos);
+      const toInsert = confirmedAdicionales.filter((a) => adicionalesAbiertos(a.date));
 
+      // Comments added in the grid survive a re-upload: same day + same TXT text.
+      const keptComments = new Map<string, string[]>();
       if (adicDates.length > 0) {
+        const { data: prevAdic } = await supabase
+          .from("orders")
+          .select("order_date, notes")
+          .eq("group_id", groupId)
+          .eq("is_additional", true)
+          .eq("source", "whatsapp")
+          .is("worker_id", null)
+          .in("order_date", adicDates);
+        for (const row of prevAdic ?? []) {
+          const { txt, comment } = splitAdicionalNotes(row.notes, "whatsapp");
+          if (!comment) continue;
+          const key = `${row.order_date}|${txt}`;
+          keptComments.set(key, [...(keptComments.get(key) ?? []), comment]);
+        }
+
         const { error: delErr } = await supabase
           .from("orders")
           .delete()
@@ -154,15 +175,19 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      if (confirmedAdicionales.length > 0) {
-        const rows = confirmedAdicionales.map((a) => ({
-          worker_id: null,
-          group_id: groupId,
-          order_date: a.date,
-          source: "whatsapp",
-          notes: a.note ? `${a.rawText} | Nota: ${a.note}` : a.rawText,
-          is_additional: true,
-        }));
+      if (toInsert.length > 0) {
+        const rows = toInsert.map((a) => {
+          const prev = keptComments.get(`${a.date}|${a.rawText.trim()}`);
+          const comment = a.note || prev?.shift() || null;
+          return {
+            worker_id: null,
+            group_id: groupId,
+            order_date: a.date,
+            source: "whatsapp",
+            notes: composeAdicionalNotes(a.rawText, comment),
+            is_additional: true,
+          };
+        });
         const { error: adicErr } = await supabase.from("orders").insert(rows);
         if (adicErr) {
           errors.push({

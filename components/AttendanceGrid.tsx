@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { Search, Trash2, X } from "lucide-react";
+import { Check, Pencil, Search, Trash2, X } from "lucide-react";
+import { adicionalesAbiertos, splitAdicionalNotes } from "@/lib/adicional-notes";
 import type { Worker, Order, Group } from "@/lib/types";
 import { C, FONT } from "@/lib/design-tokens";
 import { buildAdicionalTooltipText, buildOrderTooltipText, isSpecialOrder } from "@/lib/order-tooltip";
@@ -24,6 +25,8 @@ interface AttendanceGridProps {
   isSuperAdmin?: boolean;
   onDeleteDay?: (day: number, count: number, dateStr: string) => void;
   onDeleteOrder?: (orderId: string, workerName: string, dateStr: string) => void;
+  /** Adds / edits the comment of an adicional (admins). Resolves to false on error. */
+  onSaveAdicionalComment?: (orderId: string, comment: string) => Promise<boolean>;
 }
 
 const DAY_NAMES_SHORT = ["D", "L", "M", "Mi", "J", "V", "S"];
@@ -69,6 +72,87 @@ function CellTooltip({
         </div>
       )}
     </span>
+  );
+}
+
+// ─── Adicional comment (day detail panel) ────────────────────────────────────
+
+function AdicionalComment({
+  order,
+  onSave,
+}: {
+  order: Order;
+  onSave?: (orderId: string, comment: string) => Promise<boolean>;
+}) {
+  const { txt, comment } = splitAdicionalNotes(order.notes, order.source);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(comment);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!onSave) return;
+    setSaving(true);
+    const ok = await onSave(order.id, draft.trim());
+    setSaving(false);
+    if (ok) setEditing(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      {txt && <span>{txt}</span>}
+      {editing ? (
+        <div className="flex items-center gap-1.5">
+          <input
+            autoFocus
+            value={draft}
+            maxLength={300}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") save();
+              if (e.key === "Escape") { setDraft(comment); setEditing(false); }
+            }}
+            placeholder="Comentario del adicional"
+            aria-label="Comentario del adicional"
+            className="h-8 min-w-[220px] flex-1 rounded-md px-2 text-sm outline-none"
+            style={{ border: `1px solid ${C.inputBorder}`, color: C.ink, background: "#FFFFFF" }}
+          />
+          <button
+            onClick={save}
+            disabled={saving}
+            title="Guardar comentario"
+            className="flex h-8 w-8 items-center justify-center rounded-md"
+            style={{ color: C.ok }}
+          >
+            <Check className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => { setDraft(comment); setEditing(false); }}
+            disabled={saving}
+            title="Cancelar"
+            className="flex h-8 w-8 items-center justify-center rounded-md"
+            style={{ color: C.muted }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <span className="flex items-center gap-1.5">
+          {comment ? (
+            <span style={{ color: C.plum }}>Comentario: {comment}</span>
+          ) : null}
+          {onSave && (
+            <button
+              onClick={() => { setDraft(comment); setEditing(true); }}
+              className="flex items-center gap-1 text-xs font-semibold"
+              style={{ color: C.accent }}
+            >
+              <Pencil className="h-3 w-3" />
+              {comment ? "Editar" : "Agregar comentario"}
+            </button>
+          )}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -151,9 +235,12 @@ export function AttendanceGrid({
   isSuperAdmin = false,
   onDeleteDay,
   onDeleteOrder,
+  onSaveAdicionalComment,
 }: AttendanceGridProps) {
   const [year, monthNum] = month.split("-").map(Number);
   const daysInMonth = new Date(year, monthNum, 0).getDate();
+  // Adicional comments are editable from ADICIONALES_DESDE on (billed months stay as they are).
+  const monthOpen = adicionalesAbiertos(`${month}-01`);
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
   const [search, setSearch] = useState("");
@@ -556,8 +643,10 @@ export function AttendanceGrid({
                   return (
                     <td
                       key={d}
-                      className="text-center font-semibold"
+                      className={`text-center font-semibold${count > 0 && monthOpen ? " cursor-pointer" : ""}`}
                       style={{ ...bodyCellBorder, background: colBg(d, i), color: C.plum, fontVariantNumeric: "tabular-nums" }}
+                      onClick={count > 0 && monthOpen ? () => setSelectedDay(d) : undefined}
+                      title={count > 0 && monthOpen ? "Ver detalle del día y comentarios de los adicionales" : undefined}
                     >
                       {count > 0 ? (
                         tooltip ? (
@@ -700,7 +789,14 @@ export function AttendanceGrid({
                             </span>
                           )}
                         </td>
-                        <td className="py-2" style={{ color: C.mutedStrong }}>{o.notes ?? ""}</td>
+                        <td className="py-2" style={{ color: C.mutedStrong }}>
+                          {/* Billed months (before ADICIONALES_DESDE) keep the plain notes, read-only. */}
+                          {o.is_additional && adicionalesAbiertos(o.order_date) ? (
+                            <AdicionalComment key={`${o.id}|${o.notes ?? ""}`} order={o} onSave={onSaveAdicionalComment} />
+                          ) : (
+                            o.notes ?? ""
+                          )}
+                        </td>
                         {isSuperAdmin && (
                           <td className="py-2 pl-2">
                             <button

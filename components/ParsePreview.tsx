@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/card";
 import { CheckCircle, AlertTriangle, UserPlus, Package, Copy, UserCheck } from "lucide-react";
 import type { ParsePreviewResult, Worker, ParsedOrder, AdicionalRecord, MatchResult } from "@/lib/types";
+import { adicionalesAbiertos } from "@/lib/adicional-notes";
 
 interface ParsePreviewProps {
   preview: ParsePreviewResult;
@@ -229,7 +230,8 @@ function AdiccionalesProduccionView({
     .filter(({ order, idx }) =>
       order.parsedOrder.isAdditional &&
       order.worker !== null &&
-      !(markedAsAdicional?.has(idx))
+      !(markedAsAdicional?.has(idx)) &&
+      adicionalesAbiertos(order.parsedOrder.date) // billed months stay as they are
     );
 
   const markedRows = markedAsAdicional
@@ -448,7 +450,7 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
   const effectiveAdicionalesTotal = summary.adicionalesTotal + markedAdicionalCount;
   // PRODUCCIÓN: matched orders with "adicional" in text, not yet marked — shown in review section
   const pendingReviewCount = isProduccion
-    ? matched.filter((m, idx) => m.parsedOrder.isAdditional && m.worker !== null && !(markedAsAdicional?.has(idx))).length
+    ? matched.filter((m, idx) => m.parsedOrder.isAdditional && m.worker !== null && !(markedAsAdicional?.has(idx)) && adicionalesAbiertos(m.parsedOrder.date)).length
     : 0;
 
   const displayedMatched = reviewOnly
@@ -463,10 +465,18 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
   return (
     <div className="space-y-6">
       {/* Summary cards — all clickable, lead to their respective tab */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Total pedidos</CardDescription>
+            <CardDescription>Total</CardDescription>
+            <CardTitle className="text-2xl">{effectiveTotalCount + effectiveAdicionalesTotal}</CardTitle>
+            <p className="text-xs text-muted-foreground">individuales + adicionales</p>
+          </CardHeader>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Pedidos individuales</CardDescription>
             <CardTitle className="text-2xl">{effectiveTotalCount}</CardTitle>
           </CardHeader>
         </Card>
@@ -509,6 +519,11 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
             {pendingReviewCount > 0 && (
               <p className="text-xs text-amber-600 font-medium mt-0.5">
                 ({pendingReviewCount} para revisar)
+              </p>
+            )}
+            {(summary.adicionalesOmitidos ?? 0) > 0 && (
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {summary.adicionalesOmitidos} de meses ya facturados, no se guardan
               </p>
             )}
           </CardHeader>
@@ -832,50 +847,25 @@ export function ParsePreview({ preview, workers = [], manualAssignments, onManua
         <TabsContent value="adicionales">
           <Card>
             <CardHeader>
-              <CardTitle>Adicionales{isProduccion ? " — PRODUCCIÓN" : " por fecha"}</CardTitle>
+              <CardTitle>Adicionales{isProduccion ? " — PRODUCCIÓN" : ""}</CardTitle>
               <CardDescription>
                 {isProduccion
                   ? "Pedidos adicionales detectados individualmente. Los marcados desde el tab Emparejados aparecen abajo."
-                  : "Pedidos adicionales detectados (no asociados a un trabajador específico)"}
+                  : "Cada adicional se guarda en la fila Adicionales de la grilla, con el texto del TXT como comentario."}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {isProduccion ? (
-                <AdiccionalesProduccionView
-                  adicionalesDetailed={adicionalesDetailed ?? []}
-                  markedAsAdicional={markedAsAdicional}
-                  matchedOrders={matched}
-                  onRestoreOrder={onToggleAdicional}
-                  onMarkAsAdicional={onToggleAdicional}
-                  adicionalNotes={adicionalNotes}
-                  onChangeAdicionalNote={onChangeAdicionalNote}
-                />
-              ) : (
-                Object.keys(adicionales).length === 0 ? (
-                  <p className="text-muted-foreground text-center py-8">
-                    No se detectaron adicionales
-                  </p>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Cantidad</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {Object.entries(adicionales)
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([date, count]) => (
-                          <TableRow key={date}>
-                            <TableCell className="font-medium">{date}</TableCell>
-                            <TableCell>{count}</TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
-                )
-              )}
+              {/* Every group lists each adicional with its TXT text (saved as its comment)
+                  and an optional note. Marking matched orders as adicional stays PRODUCCIÓN-only. */}
+              <AdiccionalesProduccionView
+                adicionalesDetailed={adicionalesDetailed ?? []}
+                markedAsAdicional={isProduccion ? markedAsAdicional : undefined}
+                matchedOrders={isProduccion ? matched : []}
+                onRestoreOrder={onToggleAdicional}
+                onMarkAsAdicional={onToggleAdicional}
+                adicionalNotes={adicionalNotes}
+                onChangeAdicionalNote={onChangeAdicionalNote}
+              />
             </CardContent>
           </Card>
         </TabsContent>
