@@ -42,3 +42,51 @@ export async function fetchProductMonthPrices(
   }
   return map;
 }
+
+// ─── Display helpers (Productos Manuales) ────────────────────────────────────
+// Same cutoff rule as fetchProductMonthPrices, applied in memory over the rows
+// of manual_product_type_prices. Display only — billing/Excel don't use these.
+
+export interface ProductMonthPriceRow {
+  product_type_id: string;
+  unit_price: number;
+  effective_from: string;
+  updated_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface EffectiveProductPrice {
+  price: number;
+  /** "mes": precio por mes vigente; "base": precio base del producto. */
+  source: "mes" | "base";
+  effectiveFrom: string | null;
+  /** When the month price was saved (updated_at / created_at), if the table has it. */
+  savedAt: string | null;
+}
+
+/** Effective price of a product for the month of `date` (YYYY-MM-DD or YYYY-MM). */
+export function effectiveProductPrice(
+  rows: ProductMonthPriceRow[],
+  productTypeId: string,
+  basePrice: number,
+  date: string,
+): EffectiveProductPrice {
+  const startOfMonth = `${date.slice(0, 7)}-01`;
+  if (mesPreciosAbierto(startOfMonth)) {
+    let best: ProductMonthPriceRow | null = null;
+    for (const r of rows) {
+      if (r.product_type_id !== productTypeId) continue;
+      if (r.effective_from < PRECIOS_MES_DESDE || r.effective_from > startOfMonth) continue;
+      if (!best || r.effective_from > best.effective_from) best = r;
+    }
+    if (best) {
+      return {
+        price: Number(best.unit_price),
+        source: "mes",
+        effectiveFrom: best.effective_from,
+        savedAt: best.updated_at ?? best.created_at ?? null,
+      };
+    }
+  }
+  return { price: Number(basePrice), source: "base", effectiveFrom: null, savedAt: null };
+}
