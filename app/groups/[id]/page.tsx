@@ -1,13 +1,14 @@
 "use client";
 
-import { shiftMonth, previousMonth } from "@/lib/utils";
+import { previousMonth } from "@/lib/utils";
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AttendanceGrid } from "@/components/AttendanceGrid";
+import { PeriodSelector } from "@/components/PeriodSelector";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw, Trash2 } from "lucide-react";
 import type { Group, Worker, Order } from "@/lib/types";
 import type { ManualProductRow } from "@/components/AttendanceGrid";
 import { useAuth } from "@/components/AuthProvider";
@@ -16,7 +17,7 @@ import { C, FONT, groupColor } from "@/lib/design-tokens";
 const MONTHS_ES = ["", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
-const YEARS = Array.from({ length: 12 }, (_, i) => 2024 + i); // 2024–2035 (same range as MonthSelector)
+const YEARS = Array.from({ length: 12 }, (_, i) => 2024 + i); // 2024–2035: keeps 2024/2025 reachable from the grid (Dashboard starts at 2026)
 
 export default function GroupDetailPage() {
   const params = useParams();
@@ -314,7 +315,16 @@ export default function GroupDetailPage() {
 
   const [curYear, curMonthNum] = month.split("-").map(Number);
   const controlStyle: React.CSSProperties = { border: `1px solid ${C.controlBorder}`, background: C.cardBg };
-  const selectStyle: React.CSSProperties = { color: C.ink, background: "transparent" };
+
+  // "% cargado" for this group: days with any order (adicionales included) or marked
+  // "sin pedidos", over the days of the month — the same per-group figure the
+  // Dashboard averages, and the same days as the grid's "Días cargados" tile.
+  const daysInMonth = new Date(curYear, curMonthNum, 0).getDate();
+  const loadedDays = new Set<number>(noOrderDays);
+  for (const o of orders) {
+    if (o.order_date.startsWith(`${month}-`)) loadedDays.add(parseInt(o.order_date.slice(8, 10), 10));
+  }
+  const progressPct = Math.round(Math.min(100, (loadedDays.size / daysInMonth) * 100) * 10) / 10;
 
   // Group tabs, clustered by Excel file (APT / PATIO / PRODUCCIÓN …), in API order
   const excelClusters = allGroups.reduce<Array<{ excel: string; groups: Group[] }>>((acc, g) => {
@@ -341,45 +351,13 @@ export default function GroupDetailPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Month pill: ‹ Mes Año › */}
-          <div className="flex h-10 items-center rounded-xl" style={controlStyle}>
-            <button
-              onClick={() => setMonth((m) => shiftMonth(m, -1))}
-              title="Mes anterior"
-              className="flex h-[38px] w-[38px] items-center justify-center"
-              style={{ color: C.mutedStrong }}
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <select
-              value={curMonthNum}
-              onChange={(e) => setMonth(`${curYear}-${String(Number(e.target.value)).padStart(2, "0")}`)}
-              className="text-sm font-semibold outline-none cursor-pointer appearance-none text-right"
-              style={selectStyle}
-              aria-label="Mes"
-            >
-              {MONTHS_ES.slice(1).map((name, i) => (
-                <option key={i + 1} value={i + 1}>{name}</option>
-              ))}
-            </select>
-            <select
-              value={curYear}
-              onChange={(e) => setMonth(`${e.target.value}-${String(curMonthNum).padStart(2, "0")}`)}
-              className="ml-1.5 text-sm font-semibold outline-none cursor-pointer appearance-none"
-              style={selectStyle}
-              aria-label="Año"
-            >
-              {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-            <button
-              onClick={() => setMonth((m) => shiftMonth(m, 1))}
-              title="Mes siguiente"
-              className="flex h-[38px] w-[38px] items-center justify-center"
-              style={{ color: C.mutedStrong }}
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
+          <PeriodSelector
+            year={curYear}
+            month={curMonthNum}
+            onChange={(y, m) => setMonth(`${y}-${String(m).padStart(2, "0")}`)}
+            progressPct={progressPct}
+            years={YEARS}
+          />
           <button
             title="Actualizar datos"
             onClick={async () => {
