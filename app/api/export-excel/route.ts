@@ -8,6 +8,7 @@
 
 import { NextRequest } from "next/server";
 import { createServerSupabaseClient, createServerSupabaseClientSSR } from "@/lib/supabase-server";
+import { fetchProductMonthPrices } from "@/lib/product-prices";
 import { generateExcelAPT, generateExcelProduccion, generateExcelPatio, ExcelInput, WorkerOrder, ManualProductEntry, SpecialOrderSummary } from "@/lib/excel";
 import { DEFAULT_PRICES } from "@/lib/prices";
 import { specialRowLabel } from "@/lib/special-label";
@@ -99,18 +100,10 @@ export async function POST(request: NextRequest) {
       .gte("product_date", startDate)
       .lte("product_date", endDate);
 
-    // Fetch product type prices (historical: most recent <= startDate)
-    const { data: mptPricesRaw } = await supabase
-      .from("manual_product_type_prices")
-      .select("product_type_id, unit_price")
-      .lte("effective_from", startDate)
-      .order("effective_from", { ascending: false });
-
-    // Build historical product type price map (first = most recent <= startDate)
+    // Month price per product type — only for open months (>= PRECIOS_MES_DESDE);
+    // billed months get an empty map and keep the base price, exactly as before.
     const mptPriceMap = new Map<string, number>();
-    for (const row of mptPricesRaw ?? []) {
-      if (!mptPriceMap.has(row.product_type_id)) mptPriceMap.set(row.product_type_id, row.unit_price);
-    }
+    for (const [id, { price }] of await fetchProductMonthPrices(supabase, startDate)) mptPriceMap.set(id, price);
 
     // Fetch current product type prices as fallback for the prices map
     const { data: productTypes } = await supabase

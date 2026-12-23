@@ -5,6 +5,7 @@ import { DollarSign, TrendingUp } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { DEFAULT_PRICES } from "@/lib/prices";
+import { fetchProductMonthPrices } from "@/lib/product-prices";
 import { specialRowLabel } from "@/lib/special-label";
 import { adicionalesAbiertos } from "@/lib/adicional-notes";
 
@@ -61,12 +62,13 @@ export default function BillingPage() {
       const days = lastDay;
 
       const supabase = createBrowserSupabaseClient();
-      const [{ data: groups }, { data: manualProds }, { data: groupPricesRaw }, { data: mptPricesRaw }] =
+      const [{ data: groups }, { data: manualProds }, { data: groupPricesRaw }, productMonthPrices] =
         await Promise.all([
           supabase.from("groups").select("id, name, excel_group"),
           supabase.from("manual_products").select(`product_date, quantity, product_type_id, manual_product_types(name, unit_price), group_id`).gte("product_date", startDate).lte("product_date", endDate),
           supabase.from("group_prices").select("group_id, concept, unit_price").lte("effective_from", startDate).order("effective_from", { ascending: false }),
-          supabase.from("manual_product_type_prices").select("product_type_id, unit_price").lte("effective_from", startDate).order("effective_from", { ascending: false }),
+          // Month prices only for open months (>= PRECIOS_MES_DESDE); billed months → base price, as before
+          fetchProductMonthPrices(supabase, startDate),
         ]);
 
       // Paginate orders to avoid the 1000-row Supabase limit
@@ -87,9 +89,7 @@ export default function BillingPage() {
 
       // Historical product type price map
       const mptPriceMap = new Map<string, number>();
-      for (const row of mptPricesRaw ?? []) {
-        if (!mptPriceMap.has(row.product_type_id)) mptPriceMap.set(row.product_type_id, row.unit_price);
-      }
+      for (const [id, { price }] of productMonthPrices) mptPriceMap.set(id, price);
 
       const prices: Record<string, number> = { ...DEFAULT_PRICES };
       const seenGP = new Set<string>();
