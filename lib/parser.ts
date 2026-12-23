@@ -21,12 +21,19 @@ import type {
 
 // ─── Adicional tracking helper ────────────────────────────────────────────────
 
+/**
+ * Records an adicional. Same date filter as the orders: an upload "por fecha" or
+ * "rango" never records adicionales of other days (e.g. of a month already billed).
+ * Callers still skip the line, so it is not parsed as an order either.
+ */
 function addAdicional(
   result: ParseResult,
   date: string,
   rawText: string,
-  count: number
+  count: number,
+  config?: UploadConfig
 ): void {
+  if (config && !dateMatchesConfig(date, config)) return;
   result.adicionales[date] = (result.adicionales[date] || 0) + count;
   result.adicionalesDetailed.push({ date, rawText, count });
 }
@@ -208,7 +215,7 @@ export function parseWhatsAppTxt(
       if (currentDate) {
         const adicCount = detectAdicionales(fullText, groupName);
         if (adicCount > 0) {
-          addAdicional(result, currentDate, fullText.slice(0, 300), adicCount);
+          addAdicional(result, currentDate, fullText.slice(0, 300), adicCount, config);
           continue;
         }
       }
@@ -245,7 +252,7 @@ export function parseWhatsAppTxt(
           if (shouldIgnore(cleaned)) { result.ignoredLines.push(cleaned); continue; }
           const adicCount = detectAdicionales(cleaned, groupName);
           if (adicCount > 0) {
-            addAdicional(result, currentDate, line, adicCount);
+            addAdicional(result, currentDate, line, adicCount, config);
             continue;
           }
           if (!looksLikeOrder(line, cleaned)) { result.ignoredLines.push(cleaned); continue; }
@@ -253,7 +260,7 @@ export function parseWhatsAppTxt(
           const parsed = parseOrderLine(cleaned, currentDate, lineCounter, timestamp);
           if (parsed) {
             if (parsed.isAdditional && /PATIO/i.test(groupName)) {
-              addAdicional(result, currentDate, line, 1);
+              addAdicional(result, currentDate, line, 1, config);
             } else {
               if (parsed.possibleDni && _WATCH_DNIS.has(parsed.possibleDni)) {
                 console.log(`[ORDER-DATE] ts="${timestamp}" dni=${parsed.possibleDni} order_date="${parsed.date}" currentDate="${currentDate}" raw="${cleaned}" (Sylvia compilation)`);
@@ -281,7 +288,7 @@ export function parseWhatsAppTxt(
     if (currentDate) {
       const adicCount = detectAdicionales(fullText, groupName);
       if (adicCount > 0) {
-        addAdicional(result, currentDate, fullText.slice(0, 300), adicCount);
+        addAdicional(result, currentDate, fullText.slice(0, 300), adicCount, config);
         continue;
       }
     }
@@ -315,7 +322,7 @@ export function parseWhatsAppTxt(
       // Check if it looks like an adicional from non-Sylvia
       const singleAdic = detectAdicionales(cleaned, groupName);
       if (singleAdic > 0) {
-        addAdicional(result, currentDate, line, singleAdic);
+        addAdicional(result, currentDate, line, singleAdic, config);
         continue;
       }
 
@@ -329,7 +336,7 @@ export function parseWhatsAppTxt(
       const parsed = parseOrderLine(cleaned, currentDate, lineCounter, timestamp);
       if (parsed) {
         if (parsed.isAdditional && /PATIO/i.test(groupName)) {
-          addAdicional(result, currentDate, line, 1);
+          addAdicional(result, currentDate, line, 1, config);
         } else {
           if (parsed.possibleDni && _WATCH_DNIS.has(parsed.possibleDni)) {
             console.log(`[ORDER-DATE] ts="${timestamp}" sender="${sender}" dni=${parsed.possibleDni} order_date="${parsed.date}" currentDate="${currentDate}" raw="${cleaned}"`);

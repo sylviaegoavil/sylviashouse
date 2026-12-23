@@ -6,6 +6,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { DEFAULT_PRICES } from "@/lib/prices";
 import { specialRowLabel } from "@/lib/special-label";
+import { adicionalesAbiertos } from "@/lib/adicional-notes";
 
 const CURRENT_YEAR = new Date().getFullYear();
 const CURRENT_MONTH = new Date().getMonth() + 1;
@@ -103,6 +104,17 @@ export default function BillingPage() {
         ordersByGroup[o.group_id] = (ordersByGroup[o.group_id] || 0) + 1;
       }
 
+      // Adicionales are billed at the group's price (ALMUERZO / CENA) only from
+      // ADICIONALES_DESDE on; billed months keep their total without adicionales.
+      const billAdicionales = adicionalesAbiertos(startDate);
+      const adicionalesByGroup: Record<string, number> = {};
+      if (billAdicionales) {
+        for (const o of orders) {
+          if (!o.is_additional) continue;
+          adicionalesByGroup[o.group_id] = (adicionalesByGroup[o.group_id] || 0) + 1;
+        }
+      }
+
       // Special orders grouped by group_id → group-type row + price (special_label is ignored)
       const groupNameById: Record<string, string> = Object.fromEntries((groups || []).map((g) => [g.id, g.name]));
       const specialByGroup: Record<string, Map<string, { label: string; price: number; qty: number }>> = {};
@@ -127,6 +139,14 @@ export default function BillingPage() {
           const concept = g.name.includes("CENAS") ? "CENA" : "ALMUERZO";
           const unitPrice = prices[concept] || 0;
           if (qty > 0) lines.push({ concept: g.name, quantity: qty, unitPrice, subtotal: qty * unitPrice });
+        }
+
+        // Adicionales (from ADICIONALES_DESDE on), one line per group at its price
+        for (const g of excelGroups) {
+          const qty = adicionalesByGroup[g.id] || 0;
+          if (qty === 0) continue;
+          const unitPrice = prices[g.name.includes("CENAS") ? "CENA" : "ALMUERZO"] || 0;
+          lines.push({ concept: `${g.name} — ADICIONALES`, quantity: qty, unitPrice, subtotal: qty * unitPrice });
         }
 
         // Special-price orders
