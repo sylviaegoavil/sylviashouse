@@ -18,6 +18,24 @@ import type {
   UploadConfig,
   AdicionalRecord,
 } from "./types";
+import { adicionalesAbiertos } from "./adicional-notes";
+
+// ─── "Nombre/DNI/adicional" lines ────────────────────────────────────────────
+
+/**
+ * Whether an order line that says "adicional" ("felix miranda/40561226/adicional")
+ * is an ADICIONAL (fila Adicionales, comment = the line) instead of an order of the
+ * worker. PATIO: always (as before). STAFF, APT (ALMUERZOS/CENAS) and PRODUCCIÓN:
+ * from ADICIONALES_DESDE on, so billed months parse exactly as before (there
+ * PRODUCCIÓN keeps a matched "Nombre/DNI/Adicional" as the worker's order, and
+ * parse-txt turns the unmatched ones into adicionales). Runs only after
+ * detectAdicionales, so the formats already recognized ("+01 ADICIONAL",
+ * "cena adicional", …) are unchanged.
+ */
+function isAdicionalLine(groupName: string, date: string): boolean {
+  if (/PATIO/i.test(groupName)) return true;
+  return adicionalesAbiertos(date);
+}
 
 // ─── Adicional tracking helper ────────────────────────────────────────────────
 
@@ -259,7 +277,7 @@ export function parseWhatsAppTxt(
           if (config && !dateMatchesConfig(currentDate, config)) continue;
           const parsed = parseOrderLine(cleaned, currentDate, lineCounter, timestamp);
           if (parsed) {
-            if (parsed.isAdditional && /PATIO/i.test(groupName)) {
+            if (parsed.isAdditional && isAdicionalLine(groupName, currentDate)) {
               addAdicional(result, currentDate, line, 1, config);
             } else {
               if (parsed.possibleDni && _WATCH_DNIS.has(parsed.possibleDni)) {
@@ -335,7 +353,7 @@ export function parseWhatsAppTxt(
 
       const parsed = parseOrderLine(cleaned, currentDate, lineCounter, timestamp);
       if (parsed) {
-        if (parsed.isAdditional && /PATIO/i.test(groupName)) {
+        if (parsed.isAdditional && isAdicionalLine(groupName, currentDate)) {
           addAdicional(result, currentDate, line, 1, config);
         } else {
           if (parsed.possibleDni && _WATCH_DNIS.has(parsed.possibleDni)) {
