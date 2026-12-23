@@ -409,6 +409,19 @@ const confirmedOrders: ConfirmedOrder[] = [...autoOrders, ...manualOrders];
                   </Link>
                 )}
               </div>
+              {/* Total = pedidos creados + adicionales guardados (same rule as the preview "Total" tile) */}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-[14px] border-[1.5px] border-[#D9583C] bg-[#FDF1EA] px-4 py-3.5">
+                <div>
+                  <div className="text-[12px] font-semibold text-[#A9412A]">Total guardado</div>
+                  <div className="mt-0.5 text-[30px] font-bold leading-tight tabular-nums text-[#34201A]">
+                    {result.ordersCreated + (result.adicionalesCreated ?? 0)}
+                  </div>
+                </div>
+                <div className="text-[13px] tabular-nums text-[#6E5A50]">
+                  {result.ordersCreated} pedido{result.ordersCreated !== 1 ? "s" : ""} +{" "}
+                  {result.adicionalesCreated ?? 0} adicional{(result.adicionalesCreated ?? 0) !== 1 ? "es" : ""}
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {[
                   { label: "Pedidos creados", value: result.ordersCreated, color: "#3F6536" },
