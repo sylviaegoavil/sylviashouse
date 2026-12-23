@@ -163,7 +163,6 @@ export default function ProductsPage() {
   // Type management
   const [editType, setEditType] = useState<ProductType | null>(null);
   const [editTypeName, setEditTypeName] = useState("");
-  const [editTypePrice, setEditTypePrice] = useState(0);
   const [showAddType, setShowAddType] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypePrice, setNewTypePrice] = useState(0);
@@ -236,7 +235,9 @@ export default function ProductsPage() {
     const supabase = createBrowserSupabaseClient();
     const { error } = await supabase
       .from("manual_product_types")
-      .update({ name: editTypeName, unit_price: editTypePrice })
+      // Only the name: the base price is fixed once the product is created (it is used by
+      // months without their own price, including billed ones). Prices → "Precios por mes".
+      .update({ name: editTypeName })
       .eq("id", editType.id);
     if (error) { toast.error(error.message); return; }
     toast.success("Tipo actualizado");
@@ -361,8 +362,8 @@ export default function ProductsPage() {
               <CardTitle className="text-base">Tipos de productos</CardTitle>
               <p className="mt-1 text-xs text-muted-foreground">
                 Precio vigente de {MONTHS[CURRENT_MONTH - 1].label.toLowerCase()} {CURRENT_YEAR}. Para cambiar el precio de
-                un mes, usa <a href="/settings/prices" className="underline">Precios por mes</a>. El lápiz cambia el
-                nombre y el <span className="font-semibold">precio base</span>.
+                un precio, usa <a href="/settings/prices" className="underline">Precios por mes</a>. El lápiz solo cambia
+                el nombre; el precio base se fija al crear el producto y no se puede modificar.
               </p>
             </div>
             <Button size="sm" variant="outline" onClick={() => setShowAddType(!showAddType)}>
@@ -397,14 +398,12 @@ export default function ProductsPage() {
                       onChange={(e) => setEditTypeName(e.target.value)}
                       className="flex-1 rounded border border-input px-2 py-1 text-sm"
                     />
-                    <input
-                      type="number"
-                      value={editTypePrice}
-                      onChange={(e) => setEditTypePrice(Number(e.target.value))}
-                      title="Precio BASE: se usa en los meses sin precio propio (incluidos meses ya facturados). El precio de un mes se cambia en Precios por mes."
-                      aria-label="Precio base"
-                      className="w-20 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-sm"
-                    />
+                    <span
+                      className="w-20 rounded border border-input bg-muted px-2 py-1 text-sm text-muted-foreground text-center"
+                      title="El precio base no se puede modificar. Para cambiar un precio, usa Precios por mes."
+                    >
+                      S/.{pt.unit_price}
+                    </span>
                     <Button size="sm" onClick={saveType}><Save className="h-3 w-3" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => setEditType(null)}>✕</Button>
                   </>
@@ -429,9 +428,9 @@ export default function ProductsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      title={`Editar nombre y precio BASE (S/.${pt.unit_price}). El precio base se usa en los meses sin precio propio, incluidos meses ya facturados. El precio del mes se cambia en Precios por mes.`}
-                      aria-label="Editar nombre y precio base"
-                      onClick={() => { setEditType(pt); setEditTypeName(pt.name); setEditTypePrice(pt.unit_price); }}
+                      title="Editar solo el nombre. Para cambiar un precio, usa Precios por mes."
+                      aria-label="Editar nombre"
+                      onClick={() => { setEditType(pt); setEditTypeName(pt.name); }}
                     >
                       <Pencil className="h-3 w-3" />
                     </Button>
