@@ -7,9 +7,24 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
+import { effectiveProductPrice, PRECIOS_MES_DESDE, type ProductMonthPriceRow } from "@/lib/product-prices";
 
 const CURRENT_YEAR = new Date().getFullYear();
 const CURRENT_MONTH = new Date().getMonth() + 1;
+/** First day of the current (local) month: the "Tipos de productos" list shows its prices. */
+const CURRENT_MONTH_DATE = `${CURRENT_YEAR}-${String(CURRENT_MONTH).padStart(2, "0")}-01`;
+
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** "2026-12-23T…" → "23 dic 2026"; "2026-12-01" (month only) → "dic 2026". */
+function fechaCorta(iso: string, withDay = true): string {
+  // Timestamps (with time) are shown in local time; plain dates as they are
+  const dt = iso.length > 10 ? new Date(iso) : null;
+  const [y, m, d] = dt
+    ? [dt.getFullYear(), dt.getMonth() + 1, dt.getDate()]
+    : iso.slice(0, 10).split("-").map(Number);
+  return withDay ? `${d} ${MESES_CORTOS[m - 1]} ${y}` : `${MESES_CORTOS[m - 1]} ${y}`;
+}
 
 const MONTHS = [
   { value: 1, label: "Enero" }, { value: 2, label: "Febrero" },
@@ -36,6 +51,8 @@ export default function ProductsPage() {
   const [month, setMonth] = useState(CURRENT_MONTH);
   const [year, setYear] = useState(CURRENT_YEAR);
   const [productTypes, setProductTypes] = useState<ProductType[]>([]);
+  // Month prices (display only): shown instead of the base price where they apply
+  const [monthPriceRows, setMonthPriceRows] = useState<ProductMonthPriceRow[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [products, setProducts] = useState<ManualProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,10 +179,13 @@ export default function ProductsPage() {
     async function loadBase() {
       setLoading(true);
       const supabase = createBrowserSupabaseClient();
-      const [{ data: pts }, grpsRes] = await Promise.all([
+      const [{ data: pts }, grpsRes, { data: mpRows }] = await Promise.all([
         supabase.from("manual_product_types").select("*").eq("is_active", true).order("name"),
         fetch("/api/groups"),
+        // select("*"): updated_at / created_at are optional; rows before the cutoff are never used
+        supabase.from("manual_product_type_prices").select("*").gte("effective_from", PRECIOS_MES_DESDE),
       ]);
+      setMonthPriceRows((mpRows ?? []) as ProductMonthPriceRow[]);
       const grps: Group[] = grpsRes.ok ? await grpsRes.json() : [];
       setProductTypes(pts || []);
       setGroups(grps);
@@ -243,6 +263,11 @@ export default function ProductsPage() {
     toast.success("Tipo desactivado");
   }
 
+  /** Effective price (month price or base) of a product type for the month of `date`. */
+  const priceFor = (pt: { id: string; unit_price: number }, date: string) =>
+    effectiveProductPrice(monthPriceRows, pt.id, pt.unit_price, date);
+  const bulkMonthDate = `${bulkYear}-${String(bulkMonth).padStart(2, "0")}-01`;
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       if (filterDay && p.product_date !== filterDay) return false;
@@ -276,7 +301,7 @@ export default function ProductsPage() {
                 className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
               >
                 {productTypes.map((pt) => (
-                  <option key={pt.id} value={pt.id}>{pt.name} — S/.{pt.unit_price}</option>
+                  <option key={pt.id} value={pt.id}>{pt.name} — S/.{priceFor(pt, formDate || CURRENT_MONTH_DATE).price}</option>
                 ))}
               </select>
             </div>
@@ -332,7 +357,14 @@ export default function ProductsPage() {
         {/* Product types management */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Tipos de productos</CardTitle>
+            <div>
+              <CardTitle className="text-base">Tipos de productos</CardTitle>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Precio vigente de {MONTHS[CURRENT_MONTH - 1].label.toLowerCase()} {CURRENT_YEAR}. Para cambiar el precio de
+                un mes, usa <a href="/settings/prices" className="underline">Precios por mes</a>. El lápiz cambia el
+                nombre y el <span className="font-semibold">precio base</span>.
+              </p>
+            </div>
             <Button size="sm" variant="outline" onClick={() => setShowAddType(!showAddType)}>
               <Plus className="h-4 w-4 mr-1" /> Agregar
             </Button>
@@ -369,7 +401,9 @@ export default function ProductsPage() {
                       type="number"
                       value={editTypePrice}
                       onChange={(e) => setEditTypePrice(Number(e.target.value))}
-                      className="w-20 rounded border border-input px-2 py-1 text-sm"
+                      title="Precio BASE: se usa en los meses sin precio propio (incluidos meses ya facturados). El precio de un mes se cambia en Precios por mes."
+                      aria-label="Precio base"
+                      className="w-20 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-sm"
                     />
                     <Button size="sm" onClick={saveType}><Save className="h-3 w-3" /></Button>
                     <Button size="sm" variant="ghost" onClick={() => setEditType(null)}>✕</Button>
@@ -377,8 +411,28 @@ export default function ProductsPage() {
                 ) : (
                   <>
                     <span className="flex-1 text-sm font-medium">{pt.name}</span>
-                    <Badge variant="outline" className="text-xs">S/.{pt.unit_price}</Badge>
-                    <Button size="sm" variant="ghost" onClick={() => { setEditType(pt); setEditTypeName(pt.name); setEditTypePrice(pt.unit_price); }}>
+                    {(() => {
+                      const eff = priceFor(pt, CURRENT_MONTH_DATE);
+                      return (
+                        <div className="flex flex-col items-end">
+                          <Badge variant="outline" className="text-xs">S/.{eff.price}</Badge>
+                          <span className="mt-0.5 text-[10px] leading-tight text-muted-foreground">
+                            {eff.source === "base"
+                              ? "Precio base"
+                              : eff.savedAt
+                                ? `Actualizado el ${fechaCorta(eff.savedAt)}`
+                                : `Precio de ${fechaCorta(eff.effectiveFrom!, false)}`}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title={`Editar nombre y precio BASE (S/.${pt.unit_price}). El precio base se usa en los meses sin precio propio, incluidos meses ya facturados. El precio del mes se cambia en Precios por mes.`}
+                      aria-label="Editar nombre y precio base"
+                      onClick={() => { setEditType(pt); setEditTypeName(pt.name); setEditTypePrice(pt.unit_price); }}
+                    >
                       <Pencil className="h-3 w-3" />
                     </Button>
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deactivateType(pt.id)}>
@@ -449,7 +503,7 @@ export default function ProductsPage() {
                   className="rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
                 >
                   {productTypes.map((pt) => (
-                    <option key={pt.id} value={pt.id}>{pt.name} — S/.{pt.unit_price}</option>
+                    <option key={pt.id} value={pt.id}>{pt.name} — S/.{priceFor(pt, bulkMonthDate).price}</option>
                   ))}
                 </select>
               </div>
@@ -651,7 +705,7 @@ export default function ProductsPage() {
                         <td className="py-2 text-muted-foreground">{p.groups?.name ?? ""}</td>
                         <td className="py-2 text-right">{p.quantity}</td>
                         <td className="py-2 text-right">
-                          S/.{(p.quantity * p.manual_product_types.unit_price).toFixed(2)}
+                          S/.{(p.quantity * priceFor(p.manual_product_types, p.product_date).price).toFixed(2)}
                         </td>
                         <td className="py-2 text-sm text-muted-foreground max-w-[180px] truncate">
                           {p.notes ?? ""}
