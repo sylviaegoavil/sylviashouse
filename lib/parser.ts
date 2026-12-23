@@ -25,13 +25,15 @@ import { adicionalesAbiertos } from "./adicional-notes";
 /**
  * Whether an order line that says "adicional" ("felix miranda/40561226/adicional")
  * is an ADICIONAL (fila Adicionales, comment = the line) instead of an order of the
- * worker. PATIO: always. STAFF: from ADICIONALES_DESDE on, so billed months parse
- * exactly as before. Other groups keep it as the worker's order (PRODUCCIÓN offers
+ * worker. PATIO: always. STAFF and APT (ALMUERZOS/CENAS): from ADICIONALES_DESDE
+ * on, so billed months parse exactly as before. Runs only after detectAdicionales,
+ * so the formats APT already recognized ("+01 ADICIONAL", "cena adicional", …) are
+ * unchanged. Other groups keep it as the worker's order (PRODUCCIÓN offers
  * "Marcar como adicional" in the preview instead).
  */
 function isAdicionalLine(groupName: string, date: string): boolean {
   if (/PATIO/i.test(groupName)) return true;
-  if (/STAFF/i.test(groupName)) return adicionalesAbiertos(date);
+  if (/STAFF/i.test(groupName) || /\bAPT\b/i.test(groupName)) return adicionalesAbiertos(date);
   return false;
 }
 
