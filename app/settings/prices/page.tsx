@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Save, ClipboardCopy, Loader2 } from "lucide-react";
+import { Save, ClipboardCopy, Loader2, Lock } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ export default function PricesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [closed, setClosed] = useState(false); // billed month → read-only
 
   const monthStr = `${year}-${String(month).padStart(2, "0")}`;
   const startOfMonth = `${monthStr}-01`;
@@ -39,6 +40,7 @@ export default function PricesPage() {
       const data = await res.json();
 
       setGroups(data.groups);
+      setClosed(Boolean(data.closed));
 
       const gpMap: Record<string, GPEntry> = {};
       for (const g of data.groups as Group[]) {
@@ -166,6 +168,15 @@ export default function PricesPage() {
         </div>
       ) : (
         <>
+          {closed ? (
+            <div className="flex items-start gap-2 rounded-xl border border-[#E6D8CB] bg-[#FBF6F1] px-4 py-3 text-sm text-[#6E5A50]">
+              <Lock className="h-4 w-4 mt-0.5 shrink-0" />
+              <p>
+                <span className="font-semibold">Mes facturado.</span> Los precios de {MONTHS_ES[month]} {year} son de solo
+                lectura y no se pueden modificar.
+              </p>
+            </div>
+          ) : (
           <div className="flex flex-wrap gap-2">
             <Button onClick={save} disabled={saving || !hasDirty} className="bg-amber-700 hover:bg-amber-800 text-white">
               {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
@@ -176,6 +187,7 @@ export default function PricesPage() {
               {copying ? "Copiando..." : "Copiar del mes anterior"}
             </Button>
           </div>
+          )}
 
           {/* Group prices */}
           <Card>
@@ -213,7 +225,8 @@ export default function PricesPage() {
                                   min={0}
                                   value={entry?.price ?? ""}
                                   onChange={(e) => setGP(key, Number(e.target.value))}
-                                  className={`w-20 rounded border px-2 py-1 text-sm text-center ${
+                                  disabled={closed}
+                                  className={`w-20 rounded border px-2 py-1 text-sm text-center disabled:bg-muted disabled:text-muted-foreground ${
                                     entry?.dirty ? "border-amber-400 bg-amber-50" : "border-input"
                                   }`}
                                 />
@@ -257,7 +270,8 @@ export default function PricesPage() {
                             min={0}
                             value={entry.price}
                             onChange={(e) => setPP(id, Number(e.target.value))}
-                            className={`w-20 rounded border px-2 py-1 text-sm text-center ${
+                            disabled={closed}
+                            className={`w-20 rounded border px-2 py-1 text-sm text-center disabled:bg-muted disabled:text-muted-foreground ${
                               entry.dirty ? "border-amber-400 bg-amber-50" : "border-input"
                             }`}
                           />

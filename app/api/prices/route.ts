@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createServerSupabaseClientSSR } from "@/lib/supabase-server";
 import { getAuthContext } from "@/lib/auth";
+import { fetchProductMonthPrices, mesPreciosAbierto } from "@/lib/product-prices";
 
 type SupabaseClient = Awaited<ReturnType<typeof createServerSupabaseClientSSR>>;
 
@@ -26,22 +27,21 @@ async function resolveGroupPrices(
   return result;
 }
 
-// Most recent product price per product_type_id with effective_from <= startOfMonth
+// Product price per product_type_id for the month: the month price (only for open
+// months, see lib/product-prices.ts) or else the product's base price — exactly what
+// Facturación and the Excel use.
 async function resolveProductPrices(
   supabase: SupabaseClient,
   startOfMonth: string,
-): Promise<Record<string, { price: number; effectiveFrom: string }>> {
-  const { data } = await supabase
-    .from("manual_product_type_prices")
-    .select("product_type_id, unit_price, effective_from")
-    .lte("effective_from", startOfMonth)
-    .order("effective_from", { ascending: false });
-
-  const result: Record<string, { price: number; effectiveFrom: string }> = {};
-  for (const row of data ?? []) {
-    if (!result[row.product_type_id]) {
-      result[row.product_type_id] = { price: row.unit_price, effectiveFrom: row.effective_from };
-    }
+): Promise<Record<string, { id: string; name: string; price: number; effectiveFrom: string | null }>> {
+  const [{ data: types }, monthPrices] = await Promise.all([
+    supabase.from("manual_product_types").select("id, name, unit_price").eq("is_active", true).order("name"),
+    fetchProductMonthPrices(supabase, startOfMonth),
+  ]);
+  const result: Record<string, { id: string; name: string; price: number; effectiveFrom: string | null }> = {};
+  for (const pt of types ?? []) {
+    const hist = monthPrices.get(pt.id);
+    result[pt.id] = { id: pt.id, name: pt.name, price: hist?.price ?? pt.unit_price, effectiveFrom: hist?.effectiveFrom ?? null };
   }
   return result;
 }
@@ -56,32 +56,16 @@ export async function GET(request: NextRequest) {
   const supabase = await createServerSupabaseClientSSR();
   const startOfMonth = `${month}-01`;
 
-  const [groupsRes, ptRes] = await Promise.all([
-    supabase.from("groups").select("id, name").order("name"),
-    supabase.from("manual_product_types").select("id, name, unit_price").eq("is_active", true).order("name"),
-  ]);
-
-  const groups = groupsRes.data ?? [];
+  const { data: groupsData } = await supabase.from("groups").select("id, name").order("name");
+  const groups = groupsData ?? [];
   const groupIds = groups.map((g) => g.id);
 
-  const [groupPrices, productPricesHist] = await Promise.all([
+  const [groupPrices, productPrices] = await Promise.all([
     resolveGroupPrices(supabase, groupIds, startOfMonth),
     resolveProductPrices(supabase, startOfMonth),
   ]);
 
-  // Merge historical product prices with current unit_price as fallback
-  const productPrices: Record<string, { id: string; name: string; price: number; effectiveFrom: string | null }> = {};
-  for (const pt of ptRes.data ?? []) {
-    const hist = productPricesHist[pt.id];
-    productPrices[pt.id] = {
-      id: pt.id,
-      name: pt.name,
-      price: hist?.price ?? pt.unit_price,
-      effectiveFrom: hist?.effectiveFrom ?? null,
-    };
-  }
-
-  return Response.json({ groups, groupPrices, productPrices });
+  return Response.json({ groups, groupPrices, productPrices, closed: !mesPreciosAbierto(month) });
 }
 
 function prevMonthStr(month: string): string {
@@ -104,7 +88,11 @@ export async function POST(request: NextRequest) {
     copyFromPrev?: boolean;
   };
 
-  if (!month) return Response.json({ error: "Falta month" }, { status: 400 });
+  if (!month || !/^\d{4}-\d{2}$/.test(month)) return Response.json({ error: "Falta month" }, { status: 400 });
+  // Billed months are read-only: their prices cannot be saved or copied over.
+  if (!mesPreciosAbierto(month)) {
+    return Response.json({ error: "Mes facturado: sus precios no se pueden modificar" }, { status: 403 });
+  }
   const startOfMonth = `${month}-01`;
 
   if (copyFromPrev) {
