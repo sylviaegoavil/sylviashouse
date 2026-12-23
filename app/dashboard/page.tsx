@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { createBrowserSupabaseClient } from "@/lib/supabase";
 import { sumProductionDinners } from "@/lib/production-dinners";
 import { useAuth } from "@/components/AuthProvider";
+import { PeriodSelector } from "@/components/PeriodSelector";
 import { C, groupColor as designGroupColor } from "@/lib/design-tokens";
 import {
   fetchWorkerLastOrders,
@@ -52,9 +53,6 @@ interface WorkerRow {
   doc_number: string;
   group_id: string;
 }
-
-
-const YEARS = Array.from({ length: 10 }, (_, i) => 2026 + i); // 2026–2035
 
 async function fetchAllOrderPages(
   supabase: ReturnType<typeof createBrowserSupabaseClient>,
@@ -379,32 +377,12 @@ export default function DashboardPage() {
           <h1>Dashboard</h1>
           <p className="mt-1.5 text-[15px] text-[#6E5A50]">Pedidos por grupo y día.</p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <span
-            className={`flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold ${
-              progressPct >= 100 ? "bg-[#E7F0E1] text-[#3F6536]" : "bg-[#FBF0D9] text-[#8A5A12]"
-            }`}
-          >
-            {progressPct >= 100 ? <CheckCircle className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
-            {progressPct >= 100 ? "Mes completo" : `${progressPct.toFixed(1)}% cargado`}
-          </span>
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(Number(e.target.value))}
-            className="h-10 rounded-xl border border-[#E6D8CB] px-3 text-sm font-semibold bg-[#FFFDFB]"
-          >
-            {MONTHS_ES.slice(1).map((name, i) => (
-              <option key={i + 1} value={i + 1}>{name}</option>
-            ))}
-          </select>
-          <select
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(Number(e.target.value))}
-            className="h-10 rounded-xl border border-[#E6D8CB] px-3 text-sm font-semibold bg-[#FFFDFB]"
-          >
-            {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-        </div>
+        <PeriodSelector
+          year={selectedYear}
+          month={selectedMonth}
+          onChange={(y, m) => { setSelectedYear(y); setSelectedMonth(m); }}
+          progressPct={progressPct}
+        />
       </div>
 
       {/* KPI row (redesign) — read-only views of values computed above */}
