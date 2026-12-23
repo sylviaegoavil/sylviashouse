@@ -98,7 +98,9 @@ export async function POST(request: NextRequest) {
     // Rule: if the order has isAdditional=true AND couldn't be matched to any
     // registered worker → it's a real adicional (visitor, external person, etc.)
     // Examples: "63. Visita / / Adicional / Oficina CAASA" (no DNI, not in worker list)
-    // Contrast: "60. Gery Castro/45835175/Adicional" → matched → stays as normal order
+    // Contrast (before ADICIONALES_DESDE): "60. Gery Castro/45835175/Adicional" →
+    // matched → stays as normal order. From ADICIONALES_DESDE on the parser already
+    // returns every "…/adicional" line as an adicional, so none reaches this point.
     const isProduccion = /PRODUCC/i.test(typedGroup.name);
     const adicionalesAgg = { ...parseResult.adicionales };
     const adicionalesDetailed: AdicionalRecord[] = [...parseResult.adicionalesDetailed];
