@@ -1,7 +1,7 @@
 "use client";
 
 import { previousMonth } from "@/lib/utils";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AttendanceGrid } from "@/components/AttendanceGrid";
@@ -70,6 +70,9 @@ export default function GroupDetailPage() {
   // No-order days
   const [noOrderDays, setNoOrderDays] = useState<Set<number>>(new Set());
   const [confirmNoOrderDay, setConfirmNoOrderDay] = useState<number | null>(null);
+  const [noOrderBusy, setNoOrderBusy] = useState(false); // a mark/unmark request is in flight
+  // Ignores responses of a previous group/month (fast tab or month changes)
+  const loadSeq = useRef(0);
   const canMarkNoOrder = profile?.role === "super_admin" || profile?.role === "client_admin";
 
   // Load group + workers (once per groupId)
@@ -98,18 +101,27 @@ export default function GroupDetailPage() {
   }, [groupId]);
 
   // Load orders + manual products + no-order days whenever group or month changes
+  /** Days marked "sin pedidos" in the database for this group + month (null on error). */
+  const fetchNoOrderDays = useCallback(async (): Promise<Set<number> | null> => {
+    const res = await fetch(`/api/no-order-days?groupId=${groupId}&month=${month}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const dates: string[] = await res.json();
+    return new Set(dates.map((d) => parseInt(d.split("-")[2], 10)));
+  }, [groupId, month]);
+
   const loadOrders = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
-      const [ordersRes, mpRes, nodRes] = await Promise.all([
+      const [ordersRes, mpRes, nodSet] = await Promise.all([
         fetch(`/api/orders?groupId=${groupId}&month=${month}`),
         fetch(`/api/manual-products?groupId=${groupId}&month=${month}`),
-        fetch(`/api/no-order-days?groupId=${groupId}&month=${month}`),
+        fetchNoOrderDays(),
       ]);
+      if (seq !== loadSeq.current) return; // a newer group/month load is in progress
 
-      if (nodRes.ok) {
-        const dates: string[] = await nodRes.json();
-        setNoOrderDays(new Set(dates.map((d) => parseInt(d.split("-")[2], 10))));
-      }
+      // On error, don't keep the days of another month: show none and warn
+      setNoOrderDays(nodSet ?? new Set());
+      if (!nodSet) toast.error("No se pudieron cargar los días sin pedidos");
 
       const ordersData = await ordersRes.json();
       if (Array.isArray(ordersData)) setOrders(ordersData as unknown as Order[]);
@@ -136,7 +148,7 @@ export default function GroupDetailPage() {
     } catch {
       toast.error("Error al cargar pedidos");
     }
-  }, [groupId, month]);
+  }, [groupId, month, fetchNoOrderDays]);
 
   useEffect(() => {
     loadData();
@@ -146,45 +158,70 @@ export default function GroupDetailPage() {
     loadOrders();
   }, [loadOrders]);
 
+  /** Re-reads the marked days from the database (keeps the grid in sync after a change). */
+  async function refreshNoOrderDays(): Promise<Set<number> | null> {
+    const fresh = await fetchNoOrderDays();
+    if (fresh) setNoOrderDays(fresh);
+    return fresh;
+  }
+
+  function dayHasOrders(dateStr: string): number {
+    return orders.filter((o) => o.order_date === dateStr).length;
+  }
+
+  // Real toggle: decides with the CURRENT state in the database, not the local one,
+  // so a day already marked is always unmarked (never inserted twice).
   async function handleToggleNoOrderDay(day: number) {
+    if (noOrderBusy) return;
     const [year, monthNum] = month.split("-").map(Number);
     const dateStr = `${year}-${String(monthNum).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-    if (noOrderDays.has(day)) {
-      // Unmark directly — no confirmation needed
-      const res = await fetch("/api/no-order-days", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ groupId, date: dateStr }),
-      });
-      if (res.ok) {
-        setNoOrderDays((prev) => { const next = new Set(prev); next.delete(day); return next; });
-        toast.success(`Día ${day} desmarcado`);
-      } else {
-        toast.error((await res.json()).error ?? "Error al desmarcar");
+    setNoOrderBusy(true);
+    try {
+      const current = (await refreshNoOrderDays()) ?? noOrderDays;
+      if (current.has(day)) {
+        // Unmark directly — no confirmation needed
+        const res = await fetch("/api/no-order-days", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ groupId, date: dateStr }),
+        });
+        if (res.ok) toast.success(`Día ${day} desmarcado`);
+        else toast.error((await res.json().catch(() => ({}))).error ?? "Error al desmarcar");
+        await refreshNoOrderDays();
+        return;
       }
-    } else {
+      const count = dayHasOrders(dateStr);
+      if (count > 0) {
+        toast.error(`El día ${day} tiene ${count} pedido${count === 1 ? "" : "s"}: no se puede marcar como sin pedidos`);
+        return;
+      }
       // Show confirmation modal
       setConfirmNoOrderDay(day);
+    } finally {
+      setNoOrderBusy(false);
     }
   }
 
   async function handleConfirmNoOrderDay() {
-    if (confirmNoOrderDay === null) return;
+    if (confirmNoOrderDay === null || noOrderBusy) return;
+    const day = confirmNoOrderDay;
     const [year, monthNum] = month.split("-").map(Number);
-    const dateStr = `${year}-${String(monthNum).padStart(2, "0")}-${String(confirmNoOrderDay).padStart(2, "0")}`;
-    const res = await fetch("/api/no-order-days", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ groupId, date: dateStr }),
-    });
-    if (res.ok) {
-      setNoOrderDays((prev) => new Set([...prev, confirmNoOrderDay]));
-      toast.success(`Día ${confirmNoOrderDay} marcado como sin pedidos`);
-    } else {
-      toast.error((await res.json()).error ?? "Error al marcar");
+    const dateStr = `${year}-${String(monthNum).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    setNoOrderBusy(true);
+    try {
+      const res = await fetch("/api/no-order-days", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groupId, date: dateStr }),
+      });
+      if (res.ok) toast.success(`Día ${day} marcado como sin pedidos`);
+      else toast.error((await res.json().catch(() => ({}))).error ?? "Error al marcar");
+      await refreshNoOrderDays();
+    } finally {
+      setConfirmNoOrderDay(null);
+      setNoOrderBusy(false);
     }
-    setConfirmNoOrderDay(null);
   }
 
   async function handleDeleteDay() {
@@ -318,7 +355,7 @@ export default function GroupDetailPage() {
 
   // "% cargado" for this group: days with any order (adicionales included) or marked
   // "sin pedidos", over the days of the month — the same per-group figure the
-  // Dashboard averages, and the same days as the grid's "Días cargados" tile.
+  // Dashboard averages, and the same days as the grid's "Días resueltos" tile.
   const daysInMonth = new Date(curYear, curMonthNum, 0).getDate();
   const loadedDays = new Set<number>(noOrderDays);
   for (const o of orders) {
@@ -625,8 +662,8 @@ export default function GroupDetailPage() {
                   <strong>{group.name}</strong>?
                 </p>
                 <div className="flex gap-2">
-                  <Button onClick={handleConfirmNoOrderDay} className="bg-amber-700 hover:bg-amber-800 text-white">
-                    Confirmar
+                  <Button onClick={handleConfirmNoOrderDay} disabled={noOrderBusy} className="bg-amber-700 hover:bg-amber-800 text-white">
+                    {noOrderBusy ? "Guardando..." : "Confirmar"}
                   </Button>
                   <Button variant="outline" onClick={() => setConfirmNoOrderDay(null)}>
                     Cancelar

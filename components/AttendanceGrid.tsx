@@ -203,7 +203,7 @@ function LegendItem({ swatch, label }: { swatch: React.CSSProperties; label: str
   );
 }
 
-function StatCard({ label, value, color }: { label: string; value: string; color: string }) {
+function StatCard({ label, value, color, hint }: { label: string; value: string; color: string; hint?: string }) {
   return (
     <div
       className="rounded-2xl px-[18px] py-3.5"
@@ -216,6 +216,7 @@ function StatCard({ label, value, color }: { label: string; value: string; color
       >
         {value}
       </div>
+      {hint && <div className="mt-0.5 text-[11px]" style={{ color: C.muted }}>{hint}</div>}
     </div>
   );
 }
@@ -366,9 +367,12 @@ export function AttendanceGrid({
   // ── Summary cards (read-only derivations of the data above) ──
   const grandTotal =
     dayTotals.reduce((a, b) => a + b, 0) + adicPerDay.reduce((a, b) => a + b, 0);
+  // A day is RESOLVED when it has at least one order (adicionales included) or is
+  // marked "sin pedidos" (Sundays / non-working days count once they are marked).
   const loadedDays = days.filter(
     (d, i) => dayTotals[i] + (adicPerDay[i] || 0) > 0 || (noOrderDays?.has(d) ?? false)
   ).length;
+  const pendingDays = daysInMonth - loadedDays;
   const specialCount = orders.filter((o) => !o.is_additional && o.worker_id && isSpecial(o)).length;
 
   // ── Shared cell styles ──
@@ -394,9 +398,10 @@ export function AttendanceGrid({
         <StatCard label="Pedidos del mes" value={grandTotal.toLocaleString("es-PE")} color={C.ink} />
         <StatCard label="Trabajadores" value={String(workersWithOrders.length)} color={C.ink} />
         <StatCard
-          label="Días cargados"
+          label="Días resueltos"
           value={`${loadedDays}/${daysInMonth}`}
           color={loadedDays === daysInMonth ? C.ok : C.warn}
+          hint={pendingDays > 0 ? `${pendingDays} pendiente${pendingDays === 1 ? "" : "s"}` : "Mes completo"}
         />
         <StatCard label="Pedidos especiales" value={String(specialCount)} color={specialCount ? C.special : C.ink} />
       </div>
